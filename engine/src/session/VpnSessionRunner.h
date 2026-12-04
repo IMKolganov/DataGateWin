@@ -21,6 +21,7 @@ namespace datagate::session
                    const datagate::vpn::VpnRunner::AuthCreds& creds,
                    std::string& outError);
         void Stop();
+        bool TunBytes(uint64_t& bytesIn, uint64_t& bytesOut) const { return _vpn.TunBytes(bytesIn, bytesOut); }
 
     private:
         datagate::vpn::VpnRunner _vpn;

@@ -1,6 +1,18 @@
 // SessionController.cpp (only minimal text changes, full file returned as requested)
 #include "SessionController.h"
 
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <ws2ipdef.h>
+#include <iphlpapi.h>
+#include <netioapi.h>
+
+
 #include "app/CrashReporter.h"
 #include "BridgeManager.h"
 #include "OvpnConfigProcessor.h"
@@ -19,6 +31,7 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -53,6 +66,17 @@ namespace datagate::session
         return p;
     }
 
+    static bool ReadInterfaceOctets(const wchar_t* alias, uint64_t& bytesIn, uint64_t& bytesOut)
+    {
+        MIB_IF_ROW2 row{};
+        if (ConvertInterfaceAliasToLuid(alias, &row.InterfaceLuid) != NO_ERROR || GetIfEntry2(&row) != NO_ERROR)
+            return false;
+
+        bytesIn = row.InOctets;
+        bytesOut = row.OutOctets;
+        return true;
+    }
+
     class SessionController::Impl
     {
     public:
@@ -67,6 +91,47 @@ namespace datagate::session
         std::thread xrayWatchThread;
 
         std::mutex cbMtx;
+        TrafficMeter::Sink onTraffic;
+        TrafficMeter traffic;
+
+        void StartTrafficMeter()
+        {
+            TrafficMeter::Reader reader;
+            if (xrayActive)
+                reader = [](uint64_t& in, uint64_t& out) { return ReadInterfaceOctets(L"xray0", in, out); };
+            else
+                reader = [this](uint64_t& in, uint64_t& out) { return vpn.TunBytes(in, out); };
+
+            TrafficMeter::Sink sink;
+            {
+                std::lock_guard<std::mutex> lock(cbMtx);
+                sink = onTraffic;
+            }
+            traffic.Start(std::move(reader), std::move(sink));
+        }
+
+        std::mutex teardownMtx;
+        std::thread teardownThread;
+
+        /// Run an unexpected-disconnect teardown off the OpenVPN core thread (see disconnected callback).
+        void RunTeardownAsync(std::function<void()> fn)
+        {
+            std::lock_guard<std::mutex> lock(teardownMtx);
+            if (teardownThread.joinable())
+                teardownThread.join(); // previous teardown is finished or about to
+            teardownThread = std::thread(std::move(fn));
+        }
+
+        void JoinTeardown()
+        {
+            std::thread t;
+            {
+                std::lock_guard<std::mutex> lock(teardownMtx);
+                t = std::move(teardownThread);
+            }
+            if (t.joinable() && t.get_id() != std::this_thread::get_id())
+                t.join();
+        }
 
         Impl()
         {
@@ -90,6 +155,7 @@ namespace datagate::session
                     x.vpnIfIndex = ci.vpnIfIndex;
                     x.vpnIpv4 = ci.vpnIpv4;
                     store.PublishConnected(x);
+                    StartTrafficMeter();
 
                     std::ostringstream oss;
                     oss << "[session] connected callback: ifIndex=" << ci.vpnIfIndex
@@ -123,18 +189,47 @@ namespace datagate::session
                         // Unexpected drop: tear down VPN+bridge and go Idle.
                         // Leaving "stopped" made StopSession WaitForIdle time out (Stop ignored Stopped)
                         // and the UI treated non-idle as Connected without StartSession.
-                        store.PublishLogLine("[session] unexpected disconnect — teardown to Idle");
+                        //
+                        // This callback runs on the OpenVPN core thread inside connect(). vpn.Stop()
+                        // waits for connect() to finish, which only happens after this callback returns,
+                        // so tearing down here deadlocks (engine stuck in "stopping", DNS block + routes
+                        // never removed). Do the teardown on a separate thread.
+                        store.PublishLogLine("[session] unexpected disconnect — teardown to Idle (async)");
                         store.SetPhase(SessionPhase::Stopping);
                         store.PublishStateSnapshot();
-                        StopAllNoCallbacks();
-                        store.SetPhase(SessionPhase::Idle);
-                        store.PublishStateSnapshot();
 
-                        const auto after = store.GetState();
-                        std::ostringstream oss1;
-                        oss1 << "[session] phase transition on disconnect: "
-                             << ToString(before.phase) << " -> " << ToString(after.phase);
-                        store.PublishLogLine(oss1.str());
+                        RunTeardownAsync([this, beforePhase = before.phase, reason, shouldEmitDisconnected]()
+                        {
+                            try
+                            {
+                                StopAllNoCallbacks();
+                            }
+                            catch (...)
+                            {
+                                store.PublishLogLine("[session] teardown threw; forcing Idle");
+                            }
+                            store.SetPhase(SessionPhase::Idle);
+                            store.PublishStateSnapshot();
+
+                            const auto after = store.GetState();
+                            std::ostringstream oss1;
+                            oss1 << "[session] phase transition on disconnect: "
+                                 << ToString(beforePhase) << " -> " << ToString(after.phase);
+                            store.PublishLogLine(oss1.str());
+
+                            if (shouldEmitDisconnected)
+                            {
+                                store.PublishDisconnected(reason);
+                                store.PublishLogLine("[session] disconnected event published");
+                            }
+                            else
+                            {
+                                store.PublishLogLine("[session] disconnected event suppressed (dedup)");
+                            }
+                        });
+
+                        store.PublishLogLine("[session] disconnected callback EXIT (teardown scheduled)");
+                        return;
                     }
 
                     if (shouldEmitDisconnected)
@@ -154,6 +249,8 @@ namespace datagate::session
         void SyncCallbacksFromController(const SessionController& c)
         {
             store.SetCallbacks(c.OnStateChanged, c.OnLog, c.OnError, c.OnConnected, c.OnDisconnected);
+            std::lock_guard<std::mutex> lock(cbMtx);
+            onTraffic = c.OnTraffic;
         }
 
         void StopXrayWatch()
@@ -223,6 +320,9 @@ namespace datagate::session
 
         void StopAllNoCallbacks(bool joinWatch = true)
         {
+            // First: the final totals can only be read while the tunnel still exists.
+            traffic.Stop();
+
             if (joinWatch)
                 StopXrayWatch();
             else
@@ -259,6 +359,7 @@ namespace datagate::session
     SessionController::~SessionController()
     {
         Stop();
+        _impl->JoinTeardown();
         _impl->StopXrayWatch();
         _impl->bridge.Stop();
         delete _impl;
@@ -282,6 +383,7 @@ namespace datagate::session
             return false;
         }
 
+        _impl->traffic.Stop();
         _impl->store.SetLastStartOptions(opt);
         _impl->store.PublishStateSnapshot();
 
@@ -492,6 +594,7 @@ namespace datagate::session
         ConnectedInfo ci{};
         ci.vpnIfIndex = -1;
         _impl->store.PublishConnected(ci);
+        _impl->StartTrafficMeter();
         _impl->store.PublishLogLine("[xray] connected (TUN via libXray; wintun.dll must sit beside engine.exe)");
         _impl->store.PublishLogLine("[session] StartXray() EXIT ok=true");
         return true;
@@ -657,7 +760,7 @@ namespace datagate::session
 
             std::string guiVer = opt.guiVersion;
             if (guiVer.empty())
-                guiVer = "3.11.8_datagate_windows_1.0.23";
+                guiVer = "3.11.8_datagate_windows_1.0.25";
 
             datagate::vpn::VpnRunner::AuthCreds creds{};
             if (opt.hasOpenVpnCreds)

@@ -1,7 +1,7 @@
-# Build-Release.ps1 — Release WinUI app + engine + installer + GitHub ZIP (DataGateWin.vX.Y.Z.zip)
+# Build-Release.ps1 - Release WinUI app + engine + installer + GitHub ZIP (DataGateWin.vX.Y.Z.zip)
 param(
     [string]$Configuration = "Release",
-    [string]$Version = "1.0.23",
+    [string]$Version = "1.0.25",
     [string]$VcpkgRoot = "F:\C++\vcpkg",
     [string]$VcRedistDir = "",
     [switch]$SkipConfigure,
@@ -75,7 +75,7 @@ $PriPath = Join-Path $OutDir "DataGateWin.pri"
 Require-Path $PriPath "DataGateWin.pri (required for XAML)"
 $priLen = (Get-Item $PriPath).Length
 if ($priLen -lt 100000) {
-    throw "DataGateWin.pri too small ($priLen bytes) — need SDK EmbeddedData PRI with WinUI themes"
+    throw "DataGateWin.pri too small ($priLen bytes) - need SDK EmbeddedData PRI with WinUI themes"
 }
 Write-Host "DataGateWin.pri size=$priLen" -ForegroundColor Green
 
@@ -137,7 +137,7 @@ if (-not $SkipInstaller) {
     }
     New-Item -ItemType Directory -Force -Path $localPkg | Out-Null
     & robocopy.exe $OutDir $localPkg /E /NFL /NDL /NJH /NJS /R:1 /W:1 `
-        /XD $localPkgName `
+        /XD "DataGateWinBuild*" `
         /XF "DataGateWin.v*.zip" "*.pdb" | Out-Null
     $rc = $LASTEXITCODE
     if ($rc -ge 8) {
@@ -151,8 +151,8 @@ if (-not $SkipInstaller) {
 Write-Host "=== Create release ZIP ===" -ForegroundColor Cyan
 if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
 
-# Unpackaged WinUI: pack the FULL publish tree. Locale folders (en-us\*.mui, ru-RU\*.mui, …)
-# are required — omitting them causes install-from-GitHub FailFast 0x80073B01 / 0xC000027B
+# Unpackaged WinUI: pack the FULL publish tree. Locale folders (en-us\*.mui, ru-RU\*.mui, .)
+# are required - omitting them causes install-from-GitHub FailFast 0x80073B01 / 0xC000027B
 # after ShowMain while the same bits still run from the publish folder.
 $zipExcludeNames = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 [void]$zipExcludeNames.Add((Split-Path $ZipPath -Leaf))
@@ -179,7 +179,7 @@ $muiDirCount = @(
         Where-Object { Test-Path (Join-Path $_.FullName "Microsoft.ui.xaml.dll.mui") }
 ).Count
 if ($muiDirCount -lt 1) {
-    throw "Publish folder has no WinUI MUI locale dirs (en-us\Microsoft.ui.xaml.dll.mui missing) — refuse to ship a broken ZIP."
+    throw "Publish folder has no WinUI MUI locale dirs (en-us\Microsoft.ui.xaml.dll.mui missing) - refuse to ship a broken ZIP."
 }
 Write-Host "  Packing $($zipPaths.Count) roots ($muiDirCount WinUI MUI locale dirs)." -ForegroundColor Green
 
@@ -200,7 +200,7 @@ $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
 try {
     $muiInZip = @($zipCheck.Entries | Where-Object { $_.FullName -like "*.mui" }).Count
     if ($muiInZip -lt 1) {
-        throw "Release ZIP missing *.mui satellites ($muiInZip) — WinUI will FailFast after install."
+        throw "Release ZIP missing *.mui satellites ($muiInZip) - WinUI will FailFast after install."
     }
     Write-Host "  ZIP OK: $muiInZip .mui entries, $([math]::Round((Get-Item $ZipPath).Length/1MB,1)) MB" -ForegroundColor Green
 }

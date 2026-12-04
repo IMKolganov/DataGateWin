@@ -14,4 +14,10 @@ public sealed class EngineEvent
     public string? Reason { get; init; }
 
     public int? ExitCode { get; init; }
+
+    /// <summary>GUID the engine gave the VPN session (Traffic events).</summary>
+    public Guid SessionId { get; init; }
+    public long BytesIn { get; init; }
+    public long BytesOut { get; init; }
+    public bool IsFinal { get; init; }
 }

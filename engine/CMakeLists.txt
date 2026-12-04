@@ -67,6 +67,8 @@ add_executable(engine
         src/app/DnsStartupRecovery.h
         src/app/EngineShutdownHandler.cpp
         src/app/EngineShutdownHandler.h
+        src/session/TrafficMeter.cpp
+        src/session/TrafficMeter.h
         src/session/SessionStateStore.cpp
         src/session/SessionStateStore.h
         src/session/OvpnConfigProcessor.cpp
@@ -147,6 +149,12 @@ target_include_directories(ovpn3-core PUBLIC
         "${O3_DIR}"
 )
 
+# Patched wintun.hpp must be found before the one in the submodule.
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/WintunStatsOverlay.cmake")
+set(O3_OVERLAY_DIR "${CMAKE_CURRENT_BINARY_DIR}/openvpn3-overlay")
+datagate_generate_wintun_stats_overlay("${O3_DIR}" "${O3_OVERLAY_DIR}")
+target_include_directories(ovpn3-core BEFORE PUBLIC "${O3_OVERLAY_DIR}")
+
 if (MSVC)
     set_target_properties(ovpn3-core PROPERTIES
             COMPILE_PDB_NAME "ovpn3_core_compile"
@@ -160,7 +168,7 @@ endif()
 
 target_compile_definitions(ovpn3-core PUBLIC
         _WIN32_WINNT=${DATAGATE_WIN32_WINNT}
-        OPENVPN_VERSION=\"3.11.8_datagate_windows_1.0.23\"
+        OPENVPN_VERSION=\"3.11.8_datagate_windows_1.0.25\"
         USE_ASIO
         USE_OPENSSL
         HAVE_LZ4
@@ -224,6 +232,16 @@ target_link_libraries(engine PRIVATE
         Boost::boost
         Boost::beast
 )
+
+# Native tests. Not part of the engine build:
+#   cmake --build <build dir> --config Release --target wintun_stats_tests
+#   ctest --test-dir <build dir> -C Release
+enable_testing()
+add_executable(wintun_stats_tests EXCLUDE_FROM_ALL tests/WintunStatsTests.cpp)
+target_compile_definitions(wintun_stats_tests PRIVATE ASIO_STANDALONE)
+target_include_directories(wintun_stats_tests PRIVATE "${TAP_HEADERS_DIR}")
+target_link_libraries(wintun_stats_tests PRIVATE ovpn3-core ws2_32 iphlpapi)
+add_test(NAME wintun_stats COMMAND wintun_stats_tests)
 
 if (ENGINE_WIN7 AND MSVC)
     target_link_options(engine PRIVATE "/SUBSYSTEM:CONSOLE,6.01")

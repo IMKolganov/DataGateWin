@@ -1,5 +1,7 @@
+using DataGateWin.Configuration;
 using DataGateWin.Services.VpnServers;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -16,10 +18,47 @@ public sealed partial class HomePage
 
     private void ServerMapViewport_OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (ServerMapContent is null || e.NewSize.Width <= 0) return;
+        UpdateMapSize();
+    }
+
+    private void ServerMapCard_OnExpanding(Expander sender, ExpanderExpandingEventArgs args) => SaveMapExpanded(true);
+
+    private void ServerMapCard_OnCollapsed(Expander sender, ExpanderCollapsedEventArgs args) => SaveMapExpanded(false);
+
+    private static void SaveMapExpanded(bool expanded)
+    {
+        var settings = App.Settings;
+        if (settings.HomeServerMapExpanded == expanded) return;
+        settings.HomeServerMapExpanded = expanded;
+        AppSettingsStore.SaveSafe(settings);
+    }
+
+    private const double ConnectRowStackWidth = 820;
+
+    private void ConnectRow_OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var stacked = e.NewSize.Width < ConnectRowStackWidth;
+        Grid.SetColumnSpan(ServerPicker, stacked ? 2 : 1);
+        Grid.SetRow(ConnectActions, stacked ? 1 : 0);
+        Grid.SetColumn(ConnectActions, stacked ? 0 : 1);
+        Grid.SetColumnSpan(ConnectActions, stacked ? 2 : 1);
+    }
+
+    private void HomeScroll_OnSizeChanged(object sender, SizeChangedEventArgs e) => UpdateMapSize();
+
+    private void UpdateMapSize()
+    {
+        if (ServerMapContent is null || ServerMapViewport is null) return;
+        var available = ServerMapViewport.ActualWidth;
+        if (available <= 0) return;
+        // The map follows the page width, but never outgrows the window: the wheel zooms over the map,
+        // so part of the page must stay visible around it.
+        var maxHeight = Math.Max(360, HomeScroll.ActualHeight * 0.8);
+        var height = Math.Min(available * 330 / 720, maxHeight);
+        ServerMapViewport.Height = height;
         // Keep the whole world visible at 1x; zoom then expands the scrollable area.
-        ServerMapContent.Width = Math.Min(e.NewSize.Width, e.NewSize.Height * 720 / 330);
-        ServerMapContent.Height = ServerMapContent.Width * 330 / 720;
+        ServerMapContent.Width = Math.Min(available, height * 720 / 330);
+        ServerMapContent.Height = height;
         UpdateMapMarkerScale();
     }
 

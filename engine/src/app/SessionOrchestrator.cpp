@@ -181,6 +181,16 @@ void SessionOrchestrator::WireCallbacks()
         stateCv_.notify_all();
     };
 
+    session_.OnTraffic = [&](const datagate::session::TrafficSnapshot& t)
+    {
+        std::ostringstream oss;
+        oss << "{\"sessionId\":\"" << datagate::ipc::JsonEscape(t.sessionId)
+            << "\",\"bytesIn\":" << t.bytesIn
+            << ",\"bytesOut\":" << t.bytesOut
+            << ",\"final\":" << (t.final ? "true" : "false") << "}";
+        ipc_.SendEvent(datagate::ipc::EventType::Traffic, oss.str());
+    };
+
     session_.OnConnected = [&](const datagate::session::ConnectedInfo& ci)
     {
         std::ostringstream oss;

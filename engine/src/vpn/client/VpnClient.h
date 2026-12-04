@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -48,6 +49,8 @@ namespace datagate::vpn
         void WaitDone();
 
         bool IsConnected() const;
+        /// Tunnel octets of the running connection; false when the core cannot be queried.
+        bool TunBytes(uint64_t& bytesIn, uint64_t& bytesOut) const;
 
         std::string LastEventName() const;
         std::string LastEventInfo() const;

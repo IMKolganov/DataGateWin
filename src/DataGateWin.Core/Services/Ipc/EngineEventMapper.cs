@@ -45,6 +45,21 @@ public static class EngineEventMapper
             };
         }
 
+        if (ev.Type.Equals("Traffic", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Guid.TryParse(ev.Payload?["sessionId"]?.ToString(), out var sessionId))
+                return null;
+
+            return new EngineEvent
+            {
+                Kind = EngineEventKind.Traffic,
+                SessionId = sessionId,
+                BytesIn = long.TryParse(ev.Payload?["bytesIn"]?.ToString(), out var bytesIn) ? bytesIn : 0,
+                BytesOut = long.TryParse(ev.Payload?["bytesOut"]?.ToString(), out var bytesOut) ? bytesOut : 0,
+                IsFinal = bool.TryParse(ev.Payload?["final"]?.ToString(), out var final) && final,
+            };
+        }
+
         if (ev.Type.Equals("Error", StringComparison.OrdinalIgnoreCase))
         {
             return new EngineEvent

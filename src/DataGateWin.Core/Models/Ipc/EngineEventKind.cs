@@ -8,5 +8,6 @@ public enum EngineEventKind
     Disconnected,
     Error,
     EngineExited,
+    Traffic,
     Other
 }

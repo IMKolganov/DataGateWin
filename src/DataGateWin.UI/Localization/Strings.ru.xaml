@@ -400,4 +400,24 @@
     <x:String x:Key="Settings_CheckingUpdates">Проверка обновлений…</x:String>
     <x:String x:Key="Settings_UpToDate">Установлена актуальная версия</x:String>
     <x:String x:Key="Settings_UpdateCheckBusy">Проверка уже выполняется</x:String>
+    <x:String x:Key="Settings_LogsStatsFmt">Файлов: {0} · Размер: {1} · С {2} по {3}</x:String>
+    <x:String x:Key="Settings_LogsOpenFolder">Открыть папку с логами</x:String>
+    <x:String x:Key="Settings_LogsEnable">Сохранять логи на диск</x:String>
+    <x:String x:Key="Settings_LogsRetention">Хранить логи</x:String>
+    <x:String x:Key="Settings_LogsOpenLatest">Открыть последний лог</x:String>
+    <x:String x:Key="Settings_LogsDisabled">Запись логов выключена.</x:String>
+    <x:String x:Key="Settings_LogsEmpty">Файлов логов пока нет.</x:String>
+    <x:String x:Key="Settings_Logs">Диагностические логи</x:String>
+    <x:String x:Key="Settings_LogsHint">Сохраняет журнал приложения и движка на диск, чтобы разрыв соединения можно было разобрать и после перезапуска. Секреты маскируются, старые файлы удаляются автоматически.</x:String>
+    <x:String x:Key="Settings_LogsOpenFailed">Не удалось открыть файл или папку с логами.</x:String>
+    <x:String x:Key="Settings_LogsRetentionDaysFmt">{0} дн.</x:String>
+    <x:String x:Key="Settings_LogsLocationFmt">Папка: {0}</x:String>
+    <x:String x:Key="Home_History_Title">Журнал подключений</x:String>
+    <x:String x:Key="Home_History_Empty">Подключений пока нет</x:String>
+    <x:String x:Key="Home_History_Server">Сервер</x:String>
+    <x:String x:Key="Home_History_Connected">Подключение</x:String>
+    <x:String x:Key="Home_History_Disconnected">Отключение</x:String>
+    <x:String x:Key="Home_History_Active">Активно</x:String>
+    <x:String x:Key="Home_History_Received">Получено</x:String>
+    <x:String x:Key="Home_History_Sent">Отправлено</x:String>
 </ResourceDictionary>

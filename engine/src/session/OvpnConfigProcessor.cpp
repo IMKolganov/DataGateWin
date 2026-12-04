@@ -108,6 +108,52 @@ namespace datagate::session
         return out;
     }
 
+    // Replaces the body of inline key/certificate/credential blocks with "***" for logging.
+    static std::string MaskInlineSecrets(const std::string& ovpn)
+    {
+        static const char* const kTags[] = {
+            "ca", "cert", "extra-certs", "key", "pkcs12", "secret",
+            "tls-auth", "tls-crypt", "tls-crypt-v2",
+            "auth-user-pass", "http-proxy-user-pass"
+        };
+
+        std::istringstream iss(ovpn);
+        std::string line;
+        std::string out;
+        std::string closing; // non-empty while inside a secret block
+
+        while (std::getline(iss, line))
+        {
+            const size_t first = line.find_first_not_of(" \t\r");
+            const size_t last = line.find_last_not_of(" \t\r");
+            const std::string trimmed = first == std::string::npos
+                ? std::string()
+                : line.substr(first, last - first + 1);
+
+            if (!closing.empty())
+            {
+                if (trimmed == closing)
+                {
+                    out += line + "\n";
+                    closing.clear();
+                }
+                continue;
+            }
+
+            out += line + "\n";
+            for (const char* tag : kTags)
+            {
+                if (trimmed == std::string("<") + tag + ">")
+                {
+                    closing = std::string("</") + tag + ">";
+                    out += "***\n";
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
     std::string OvpnConfigProcessor::FirstLines(const std::string& s, size_t maxLines, size_t maxChars)
     {
         std::string out;
@@ -180,7 +226,7 @@ namespace datagate::session
         d.hasKey = Contains(ovpn, "<key>");
         d.hasTlsCrypt = Contains(ovpn, "<tls-crypt>");
 
-        d.previewFirstLines = FirstLines(ovpn, 40, 2000);
+        d.previewFirstLines = FirstLines(MaskInlineSecrets(ovpn), 40, 2000);
         d.windowsDriverLines = ExtractLinesWithPrefix(ovpn, "windows-driver", 8);
         d.devLines = ExtractLinesWithPrefix(ovpn, "dev", 8);
 

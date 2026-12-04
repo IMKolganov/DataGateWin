@@ -92,6 +92,8 @@ public partial class App : Application
         UnhandledException += (_, e) =>
         {
             CrashReporter.HandleDispatcherUnhandled(e.Exception);
+            DataGateWin.Services.Logging.FileLogStore.Default.Write("[app] UNHANDLED: " + e.Exception);
+            DataGateWin.Services.Logging.FileLogStore.Default.Flush();
             try
             {
                 var boot = Path.Combine(
@@ -132,6 +134,10 @@ public partial class App : Application
             WinUiLanguageService.WireLocResolver();
             // Settings already loaded in App() for early RequestedTheme.
             Settings = AppSettingsStore.LoadSafe();
+            DataGateWin.Services.Logging.FileLogStore.Default.Configure(
+                Settings.FileLoggingEnabled, Settings.LogRetentionDays);
+            DataGateWin.Services.Logging.FileLogStore.Default.Write(
+                $"[app] ===== DataGateWin started pid={Environment.ProcessId} =====");
             WinUiLanguageService.ApplyFromSettings();
             NormalizeThemeSetting();
 
@@ -219,7 +225,30 @@ public partial class App : Application
             return;
         _exitRequested = true;
 
-        TryGracefulEngineShutdownSync();
+        // Never block the UI thread on engine shutdown (stop session can take up to 20 s):
+        // hide the window right away and finish the teardown in the background.
+        try { CurrentMainWindow?.AppWindow?.Hide(); } catch { /* ignore */ }
+        try { _startupWindow?.AppWindow?.Hide(); } catch { /* ignore */ }
+        _ = ShutdownAndExitAsync();
+    }
+
+    private async Task ShutdownAndExitAsync()
+    {
+        try
+        {
+            var work = Task.Run(TryGracefulEngineShutdownSync);
+            await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(35))).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            CrashReporter.ReportNonFatal(ex, "App.Exit.Shutdown");
+        }
+
+        FinishExit();
+    }
+
+    private void FinishExit()
+    {
         try { AppSettingsStore.SaveSafe(Settings); } catch (Exception ex) { CrashReporter.ReportNonFatal(ex, "App.Exit.SaveSettings"); }
         try { _tray?.Unregister(); } catch (Exception ex) { CrashReporter.ReportNonFatal(ex, "App.Exit.TrayUnregister"); }
 

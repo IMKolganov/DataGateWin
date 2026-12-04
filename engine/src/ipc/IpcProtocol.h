@@ -24,7 +24,8 @@ namespace datagate::ipc
         Error,
         Connected,
         Disconnected,
-        SessionLifecycle
+        SessionLifecycle,
+        Traffic
     };
 
     struct PipeNames
@@ -78,6 +79,7 @@ namespace datagate::ipc
         if (s == "Connected")        return EventType::Connected;
         if (s == "Disconnected")     return EventType::Disconnected;
         if (s == "SessionLifecycle") return EventType::SessionLifecycle;
+        if (s == "Traffic")          return EventType::Traffic;
         return EventType::Unknown;
     }
 
@@ -92,6 +94,7 @@ namespace datagate::ipc
         case EventType::Connected:        return "Connected";
         case EventType::Disconnected:     return "Disconnected";
         case EventType::SessionLifecycle: return "SessionLifecycle";
+        case EventType::Traffic:          return "Traffic";
         default:                          return "Unknown";
         }
     }
