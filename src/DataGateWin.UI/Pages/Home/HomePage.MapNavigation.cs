@@ -21,7 +21,49 @@ public sealed partial class HomePage
         UpdateMapSize();
     }
 
-    private void ServerMapCard_OnExpanding(Expander sender, ExpanderExpandingEventArgs args) => SaveMapExpanded(true);
+    private void ServerMapCard_OnExpanding(Expander sender, ExpanderExpandingEventArgs args)
+    {
+        SaveMapExpanded(true);
+        RedrawMapAfterExpand();
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _mapRedrawTimer;
+
+    /// <summary>
+    /// Markers do not survive collapse/expand: WinUI renders them clipped, jumping or not at all.
+    /// Hide them while the expand animation runs, then rebuild and show them.
+    /// </summary>
+    private void RedrawMapAfterExpand()
+    {
+        ServerMapMarkers.Opacity = 0;
+        if (_mapRedrawTimer is null)
+        {
+            _mapRedrawTimer = DispatcherQueue.CreateTimer();
+            _mapRedrawTimer.Interval = TimeSpan.FromMilliseconds(400);
+            _mapRedrawTimer.IsRepeating = false;
+            _mapRedrawTimer.Tick += (_, _) =>
+            {
+                try
+                {
+                    if (!IsLoaded || !ServerMapCard.IsExpanded) return;
+                    UpdateMapSize();
+                    UpdateServerMap();
+                }
+                catch (Exception ex)
+                {
+                    CrashReporting.CrashReporter.ReportNonFatal(ex, "HomePage.RedrawMapAfterExpand");
+                }
+                finally
+                {
+                    ServerMapMarkers.Opacity = 1;
+                }
+            };
+        }
+
+        // Restart the delay if the card is toggled again before the previous one elapsed.
+        _mapRedrawTimer.Stop();
+        _mapRedrawTimer.Start();
+    }
 
     private void ServerMapCard_OnCollapsed(Expander sender, ExpanderCollapsedEventArgs args) => SaveMapExpanded(false);
 
@@ -75,6 +117,7 @@ public sealed partial class HomePage
         foreach (var child in ServerMapMarkers.Children)
             if (child is FrameworkElement marker && marker.RenderTransform is ScaleTransform scale)
                 scale.ScaleX = scale.ScaleY = inverse;
+        LayoutMapPills(1 / inverse);
     }
 
     private void ZoomServerMap(double multiplier, Point? anchor = null)

@@ -66,6 +66,7 @@ public sealed partial class HomePage
         try
         {
             HistoryHeaderText.Text = Loc.T("Home_History_Title");
+            HistoryOutsideButton.Content = Loc.T("Home_History_Outside");
             if (!expanded) return;
 
             var entries = _controller.Journal.List(SelectedHistoryKey()).Take(HistoryRowLimit).ToList();
@@ -80,17 +81,25 @@ public sealed partial class HomePage
                 Loc.T("Home_History_Received"),
                 Loc.T("Home_History_Sent"));
 
-            HistoryRows.Children.Clear();
-            foreach (var entry in entries)
+            // An active session refreshes every second. Keep the same buttons, or clicks get lost.
+            var rows = HistoryRows.Children.OfType<Button>().ToList();
+            var sameRows = rows.Select(b => ((ConnectionJournalEntry)b.Tag).SessionId)
+                .SequenceEqual(entries.Select(e => e.SessionId));
+            if (!sameRows) HistoryRows.Children.Clear();
+            for (var i = 0; i < entries.Count; i++)
             {
-                var row = new Grid { ColumnSpacing = 12 };
+                var entry = entries[i];
+                var row = sameRows ? (Grid)rows[i].Content : new Grid { ColumnSpacing = 12 };
                 FillHistoryRow(row, 1,
                     string.IsNullOrWhiteSpace(entry.ServerName) ? Loc.T("Common_Unknown") : entry.ServerName,
                     entry.StartedUtc.ToLocalTime().ToString("g"),
-                    entry.EndedUtc?.ToLocalTime().ToString("g") ?? Loc.T("Home_History_Active"),
+                    HistoryEndText(entry),
                     LiveTrafficFormatting.FormatBytes(entry.BytesIn),
                     LiveTrafficFormatting.FormatBytes(entry.BytesOut));
-                HistoryRows.Children.Add(row);
+                if (sameRows)
+                    rows[i].Tag = entry;
+                else
+                    HistoryRows.Children.Add(CreateHistoryButton(row, entry));
             }
         }
         catch (Exception ex)
@@ -99,8 +108,39 @@ public sealed partial class HomePage
         }
     }
 
+    private static string HistoryEndText(ConnectionJournalEntry entry)
+    {
+        if (entry.EndedUtc is not { } ended)
+            return Loc.T(entry.NeverConnected ? "Home_Status_Connecting" : "Home_History_Active");
+        return entry.NeverConnected ? Loc.T("Home_History_Failed") : ended.ToLocalTime().ToString("g");
+    }
+
+    private Button CreateHistoryButton(Grid row, ConnectionJournalEntry entry)
+    {
+        var button = new Button
+        {
+            Content = row,
+            Tag = entry,
+            Padding = new Thickness(0, 4, 0, 4),
+            BorderThickness = new Thickness(0),
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        };
+        ToolTipService.SetToolTip(button, Loc.T("Home_History_Logs"));
+        button.Click += async (_, _) => await ShowSessionLogAsync((ConnectionJournalEntry)button.Tag);
+        return button;
+    }
+
     private static void FillHistoryRow(Grid row, double opacity, params string[] cells)
     {
+        if (row.Children.Count == cells.Length)
+        {
+            for (var i = 0; i < cells.Length; i++)
+                ((TextBlock)row.Children[i]).Text = cells[i];
+            return;
+        }
+
         row.Children.Clear();
         row.ColumnDefinitions.Clear();
         for (var i = 0; i < cells.Length; i++)

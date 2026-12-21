@@ -29,7 +29,6 @@ public sealed partial class HomePage : Page
     private string? _heroServerName;
     private int _heroServerId;
     private bool _languageHookAttached;
-    private readonly List<string> _logLines = new();
     private readonly object _logUiLock = new();
     private bool _logFlushScheduled;
     private bool _logDirty;
@@ -56,10 +55,7 @@ public sealed partial class HomePage : Page
             LogContent.Blocks.Clear();
             if (LogTextBox.Visibility == Visibility.Visible)
             {
-                string text;
-                lock (_logUiLock)
-                    text = CrashReporting.InMemoryLogBudget.JoinLinesForTextBox(_logLines);
-                RenderLogs(text);
+                RenderLogs(_controller.LiveLogText());
             }
         };
         UiThemeBrushes.ApplyMissingCardChrome(this);
@@ -221,6 +217,7 @@ public sealed partial class HomePage : Page
             ApplyHomeCardTheme();
             ApplyHeroState(_controller.LastUiState);
             ApplyTrafficColors();
+            UpdateServerMap();
         });
     }
 
@@ -304,7 +301,7 @@ public sealed partial class HomePage : Page
             CrashReporter.ReportNonFatal(ex, "HomePage.ConnectClick");
             var human = VpnUserFacingError.FromException(ex);
             SetStatusDetail(Loc.T("Home_Status_IdleErrorFmt", human));
-            AppendLog(Loc.T("Home_Log_ErrorFmt", human));
+            _controller.AppendLogLine(Loc.T("Home_Log_ErrorFmt", human));
         }
         finally
         {
@@ -354,7 +351,7 @@ public sealed partial class HomePage : Page
             CrashReporter.ReportNonFatal(ex, "HomePage.ConnectImported");
             var human = VpnUserFacingError.FromException(ex);
             SetStatusDetail(Loc.T("Home_Status_IdleErrorFmt", human));
-            AppendLog(Loc.T("Home_Log_ErrorFmt", human));
+            _controller.AppendLogLine(Loc.T("Home_Log_ErrorFmt", human));
         }
         finally
         {
@@ -374,7 +371,7 @@ public sealed partial class HomePage : Page
             CrashReporter.ReportNonFatal(ex, "HomePage.DisconnectClick");
             var human = VpnUserFacingError.FromException(ex);
             SetStatusDetail(Loc.T("Home_Status_IdleErrorFmt", human));
-            AppendLog(Loc.T("Home_Log_ErrorFmt", human));
+            _controller.AppendLogLine(Loc.T("Home_Log_ErrorFmt", human));
         }
         finally
         {
@@ -512,7 +509,7 @@ public sealed partial class HomePage : Page
                 DisconnectButton.IsEnabled = false;
             }
             catch { /* ignore */ }
-            AppendLog(Loc.T("Home_Log_ErrorFmt", VpnUserFacingError.FromException(ex)));
+            _controller.AppendLogLine(Loc.T("Home_Log_ErrorFmt", VpnUserFacingError.FromException(ex)));
         }
     }
 
@@ -583,13 +580,13 @@ public sealed partial class HomePage : Page
             {
                 var flag = ServerNameUi.TryGetFlagImage(server);
                 if (!UiSafeImage.TryAssign(NetworkServerFlag, flag, "HomePage.ApplyNetworkInfo.Flag"))
-                    AppendLog(Loc.T("Home_Log_ErrorFmt", Loc.T("Home_Error_UiImage")));
+                    _controller.AppendLogLine(Loc.T("Home_Log_ErrorFmt", Loc.T("Home_Error_UiImage")));
             }
             catch (Exception ex)
             {
                 CrashReporter.ReportNonFatal(ex, "HomePage.ApplyNetworkInfo.Flag");
                 UiSafeImage.TryAssign(NetworkServerFlag, null, "HomePage.ApplyNetworkInfo.FlagClear");
-                AppendLog(Loc.T("Home_Log_ErrorFmt", Loc.T("Home_Error_UiImage")));
+                _controller.AppendLogLine(Loc.T("Home_Log_ErrorFmt", Loc.T("Home_Error_UiImage")));
             }
 
             NetworkVpnIpText.Text = Loc.T("Home_Network_VpnIp") + ": " +
@@ -606,27 +603,21 @@ public sealed partial class HomePage : Page
             CrashReporter.ReportNonFatal(ex, "HomePage.ApplyNetworkInfo");
             try { UiSafeImage.TryAssign(NetworkServerFlag, null, "HomePage.ApplyNetworkInfo.Clear"); }
             catch { /* ignore */ }
-            AppendLog(Loc.T("Home_Log_ErrorFmt", VpnUserFacingError.FromException(ex)));
+            _controller.AppendLogLine(Loc.T("Home_Log_ErrorFmt", VpnUserFacingError.FromException(ex)));
         }
     }
 
     private void NetworkServerFlag_OnImageFailed(object sender, ExceptionRoutedEventArgs e)
     {
         UiSafeImage.TryAssign(NetworkServerFlag, null, "HomePage.FlagImageFailed");
-        AppendLog(Loc.T("Home_Log_ErrorFmt", Loc.T("Home_Error_UiImage")));
+        _controller.AppendLogLine(Loc.T("Home_Log_ErrorFmt", Loc.T("Home_Error_UiImage")));
     }
 
+    /// <summary>A new line reached the controller's buffer; redraw soon.</summary>
     private void AppendLog(string line)
     {
-        if (string.IsNullOrWhiteSpace(line))
-            return;
-
-        var ts = DateTime.Now.ToString("HH:mm:ss");
-        var chunk = $"[{ts}] {line}";
-
         lock (_logUiLock)
         {
-            CrashReporting.InMemoryLogBudget.AppendLine(_logLines, chunk);
             _logDirty = true;
             if (_logFlushScheduled)
                 return;
@@ -647,18 +638,16 @@ public sealed partial class HomePage : Page
             flushTimer.Tick += (_, _) =>
             {
                 flushTimer.Stop();
-                string text;
                 lock (_logUiLock)
                 {
                     _logFlushScheduled = false;
                     if (!_logDirty)
                         return;
                     _logDirty = false;
-                    text = CrashReporting.InMemoryLogBudget.JoinLinesForTextBox(_logLines);
                 }
 
                 if (LogTextBox.Visibility == Visibility.Visible)
-                    RenderLogs(text);
+                    RenderLogs(_controller.LiveLogText());
             };
             flushTimer.Start();
         }
@@ -712,10 +701,7 @@ public sealed partial class HomePage : Page
     {
         LogTextBox.Visibility = Visibility.Visible;
 
-        string text;
-        lock (_logUiLock)
-            text = CrashReporting.InMemoryLogBudget.JoinLinesForTextBox(_logLines);
-        RenderLogs(text);
+        RenderLogs(_controller.LiveLogText());
         DispatcherQueue.TryEnqueue(() =>
         {
             try
@@ -787,7 +773,7 @@ public sealed partial class HomePage : Page
             {
                 TrafficPanel.Visibility = visibility;
                 if (show)
-                    AppendLog("[ui][traffic] Chart visible; sampling local VPN adapter (DataGate/xray0).");
+                    _controller.AppendLogLine("[ui][traffic] Chart visible; sampling local VPN adapter (DataGate/xray0).");
             }
         }
         catch (Exception ex)
@@ -914,7 +900,7 @@ public sealed partial class HomePage : Page
 
         try
         {
-            AppendLog(Loc.T("Home_Log_ErrorFmt", Loc.T(locKey)));
+            _controller.AppendLogLine(Loc.T("Home_Log_ErrorFmt", Loc.T(locKey)));
         }
         catch (Exception logEx)
         {
@@ -1028,7 +1014,9 @@ public sealed partial class HomePage : Page
             {
                 CrashReporter.ReportNonFatal(ex, "HomePage.RefreshServerList");
                 fetchFailed = true;
-                _cachedServerRows = null;
+                // A failed refresh during a session must not wipe the map.
+                if (_controller.LastUiState == UiState.Idle)
+                    _cachedServerRows = null;
                 _controller.AppendLogLine(Loc.T("Home_Log_VpnListFmt", VpnUserFacingError.FromException(ex)));
             }
 

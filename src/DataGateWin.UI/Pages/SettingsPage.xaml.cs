@@ -460,48 +460,8 @@ public sealed class SettingsPage : Page
 
     private async void LogoutButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (XamlRoot is null)
-            return;
-
-        try
-        {
-            var confirm = new ContentDialog
-            {
-                Title = Loc.T("Msg_LogoutTitle"),
-                Content = Loc.T("Msg_LogoutConfirm"),
-                PrimaryButtonText = Loc.T("Action_Yes"),
-                CloseButtonText = Loc.T("Action_No"),
-                DefaultButton = ContentDialogButton.Close,
-                XamlRoot = XamlRoot,
-            };
-            if (await confirm.ShowAsync() != ContentDialogResult.Primary)
-                return;
-
-            await App.Session.LogoutAsync(CancellationToken.None);
-            _authState.Clear();
-            if (Application.Current is App app)
-                app.ShowLogin(_authState);
-        }
-        catch (Exception ex)
-        {
-            CrashReporter.ReportNonFatal(ex, "SettingsPage.Logout");
-            try
-            {
-                if (XamlRoot is null)
-                    return;
-                await new ContentDialog
-                {
-                    Title = Loc.T("Msg_ErrorTitle"),
-                    Content = Loc.T("Msg_LogoutFailedFmt", VpnUserFacingError.FromException(ex)),
-                    CloseButtonText = Loc.T("Action_Ok"),
-                    XamlRoot = XamlRoot,
-                }.ShowAsync();
-            }
-            catch (Exception showEx)
-            {
-                CrashReporter.ReportNonFatal(showEx, "SettingsPage.LogoutDialog");
-            }
-        }
+        if (XamlRoot is not null)
+            await LogoutFlow.RunAsync(XamlRoot, _authState);
     }
 
     private async void AboutButton_OnClick(object sender, RoutedEventArgs e)
@@ -599,22 +559,22 @@ public sealed class SettingsPage : Page
         logsButtons.Children.Add(logsLatestBtn);
 
         var root = new StackPanel { Margin = new Thickness(32, 24, 32, 32), Spacing = 20, HorizontalAlignment = HorizontalAlignment.Stretch };
-        root.Children.Add(_titleText);
+        root.Children.Add(Row("\uF6AA", _titleText, 20));
         root.Children.Add(Card(
-            _languageHeader,
+            Row("\uF834", _languageHeader, 18),
             _languageHint,
             _languageCombo));
         root.Children.Add(Card(
-            _appearanceHeader,
+            Row("\uF2F6", _appearanceHeader, 18),
             _appearanceHint,
             _themeToggle));
         root.Children.Add(Card(
-            _ipListsHeader,
+            Row("\uF45B", _ipListsHeader, 18),
             _ipListsHint,
             _ipListsMainToggle,
             ipListsBtn));
         root.Children.Add(Card(
-            _logsHeader,
+            Row("\uF4EE", _logsHeader, 18),
             _logsHint,
             _logsToggle,
             retentionRow,
@@ -622,13 +582,13 @@ public sealed class SettingsPage : Page
             _logsLocationText,
             logsButtons));
         root.Children.Add(Card(
-            _versionHeader,
+            Row("\uF4A4", _versionHeader, 18),
             _currentVersionText,
             _latestVersionText,
             _checkUpdatesButton,
             aboutBtn));
         root.Children.Add(Card(
-            _accountHeader,
+            Row("\uF5BE", _accountHeader, 18),
             _accountHint,
             logoutBtn));
 

@@ -71,6 +71,11 @@ public sealed class HomeController : IDisposable
     private Action<string>? _log;
 
     private UiState _lastUiState = UiState.Idle;
+    // The live log lives here, not on the Home page, so nothing is lost while another tab is open.
+    private readonly List<string> _liveLog = new();
+    private readonly object _liveLogLock = new();
+    /// <summary>The engine has answered at least once, so the shown state is real.</summary>
+    private bool _engineStatusKnown;
     private string _lastStatusText = Loc.T("Home_Status_Idle");
     private Func<string>? _statusComposer;
     private VpnConnectionSessionInfo? _sessionInfo;
@@ -117,6 +122,13 @@ public sealed class HomeController : IDisposable
     }
 
     public void AppendLogLine(string line) => Log(line);
+
+    /// <summary>The recent log lines shown under Details on the Home page.</summary>
+    public string LiveLogText()
+    {
+        lock (_liveLogLock)
+            return InMemoryLogBudget.JoinLinesForTextBox(_liveLog);
+    }
 
     public void ReapplyUiToLastState()
         => ApplyUiState(_lastUiState, _statusComposer ?? (() => Loc.T("Home_Status_Idle")));
@@ -195,8 +207,10 @@ public sealed class HomeController : IDisposable
             _lifetimeCts = new CancellationTokenSource();
 
         var ct = _lifetimeCts.Token;
+        // Only the first visit shows "Attaching"; later ones re-check quietly, without flicker.
         var returningToPage =
-            _lastUiState is UiState.Connected or UiState.Connecting or UiState.Disconnecting
+            _engineStatusKnown
+            || _lastUiState is UiState.Connected or UiState.Connecting or UiState.Disconnecting
             || _sessionInfo is { HasIdentity: true }
             || _desiredConnected;
 
@@ -210,6 +224,7 @@ public sealed class HomeController : IDisposable
             await _engine.AttachOrStartAsync(ct).ConfigureAwait(false);
             RememberSelectionFromEngine();
             await RefreshStatusAsync(ct).ConfigureAwait(false);
+            _engineStatusKnown = true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -243,6 +258,7 @@ public sealed class HomeController : IDisposable
         _connectManualId = manualVpnServerId;
         _connectImportedProfileId = null;
         _connectImportedCreds = null;
+        BeginJournalAttempt();
         return await Task.Run(EnsureConnectedAsync).ConfigureAwait(false);
     }
 
@@ -253,7 +269,38 @@ public sealed class HomeController : IDisposable
         _connectImportedProfileId = profileId;
         _connectManualId = null;
         _connectImportedCreds = credentials;
+        BeginJournalAttempt();
         return await Task.Run(EnsureConnectedAsync).ConfigureAwait(false);
+    }
+
+    /// <summary>The VPN must not outlive the account that opened it.</summary>
+    /// <returns>False when a running or pending session could not be stopped.</returns>
+    public async Task<bool> DisconnectForLogoutAsync()
+    {
+        var hadSession = _desiredConnected || _lastUiState != UiState.Idle;
+        _desiredConnected = false;
+        _connectImportedCreds = null;
+        CancelConnectWatchdog();
+        try { _connectCts?.Cancel(); } catch { /* ignore */ }
+        // Ask the engine even when the UI looks idle; a failure then has nothing to protect.
+        var stopped = await EnsureDisconnectedAsync(userInitiated: true);
+        return stopped || !hadSession;
+    }
+
+    private void BeginJournalAttempt()
+    {
+        try
+        {
+            if (_connectImportedProfileId is Guid id)
+                Journal.BeginAttempt(0, ListImportedProfiles().FirstOrDefault(p => p.Id == id)?.Name);
+            else
+                Journal.BeginAttempt(_connectAutoPick ? 0 : _connectManualId ?? 0, null);
+        }
+        catch (Exception ex)
+        {
+            // History is optional; it must never block connecting.
+            CrashReporter.ReportNonFatal(ex, "HomeController.BeginJournalAttempt");
+        }
     }
 
     public async Task DisconnectAsync()
@@ -466,7 +513,7 @@ public sealed class HomeController : IDisposable
         }
     }
 
-    private async Task EnsureDisconnectedAsync(bool userInitiated)
+    private async Task<bool> EnsureDisconnectedAsync(bool userInitiated)
     {
         var ct = _lifetimeCts?.Token ?? CancellationToken.None;
 
@@ -475,14 +522,16 @@ public sealed class HomeController : IDisposable
         {
             ApplyKeyed(UiState.Disconnecting, "Home_Status_Disconnecting");
 
-            await _engine.StopSessionSafeAsync(ct).ConfigureAwait(false);
+            var stopped = await _engine.StopSessionSafeAsync(ct).ConfigureAwait(false);
             ClearSessionInfo();
 
             ApplyKeyed(UiState.Idle, userInitiated ? "Home_Status_Idle" : "Home_Status_IdleDisconnected");
+            return stopped;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             ApplyKeyed(UiState.Idle, "Home_Status_Idle");
+            return false;
         }
         catch (Exception ex)
         {
@@ -491,6 +540,7 @@ public sealed class HomeController : IDisposable
             ApplyUiState(UiState.Idle, () =>
                 Loc.T("Home_Status_IdleErrorFmt", VpnUserFacingError.FromException(ex)));
             Log(Loc.T("Home_Log_ErrorFmt", VpnUserFacingError.FromException(ex)));
+            return false;
         }
         finally
         {
@@ -679,6 +729,7 @@ public sealed class HomeController : IDisposable
             if (!_desiredConnected || ShouldSkipImportedAuthReconnect())
                 return;
             _reconnectAttempt++;
+            BeginJournalAttempt();
             var delay = ReconnectPolicy.GetDelay(_reconnectAttempt);
             var seconds = delay.TotalSeconds.ToString("0", CultureInfo.InvariantCulture);
             ApplyUiState(UiState.Connecting, () => Loc.T("Home_Status_ReconnectingFmt", seconds));
@@ -927,7 +978,9 @@ public sealed class HomeController : IDisposable
         if (previous == UiState.Connecting && state is UiState.Idle or UiState.Connected)
             AddConnectionProgress(statusText);
         _lastStatusText = statusText;
-        Journal.Observe(state == UiState.Connected, _sessionInfo?.ServerId ?? 0, _sessionInfo?.ServerName);
+        Journal.Observe(state == UiState.Connected, _sessionInfo?.ServerId ?? 0,
+            _sessionInfo?.ServerName ?? _attemptServerName,
+            pending: state is UiState.Connecting or UiState.Disconnecting);
 
         var network = state is UiState.Connected or UiState.Connecting or UiState.Disconnecting
             ? _sessionInfo
@@ -950,9 +1003,16 @@ public sealed class HomeController : IDisposable
         // Persist first: lines must survive UI detach / restart (engine + app journal).
         DataGateWin.Services.Logging.FileLogStore.Default.Write(line);
 
+        if (string.IsNullOrWhiteSpace(line))
+            return;
+        var redacted = DataGateWin.Services.Logging.LogRedactor.Redact(line);
+        lock (_liveLogLock)
+            InMemoryLogBudget.AppendLine(_liveLog, $"[{DateTime.Now:HH:mm:ss}] {redacted}");
+
+        // The page only learns that there is something new and re-reads the buffer.
         Action<string>? sink;
         lock (_uiLock) { sink = _log; }
-        sink?.Invoke(DataGateWin.Services.Logging.LogRedactor.Redact(line));
+        sink?.Invoke(redacted);
     }
 
     private void BeginConnectCts(CancellationToken lifetime)

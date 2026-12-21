@@ -220,7 +220,10 @@
                     <Border x:Name="TrafficPanel" Padding="16" CornerRadius="12"
                         BorderThickness="1" BorderBrush="#25808080" Background="#08808080" Visibility="Collapsed">
                       <StackPanel Spacing="8">
-                        <TextBlock x:Name="TrafficTitle" Style="{StaticResource SectionTitleStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <FontIcon Glyph="&#xF340;" FontFamily="{StaticResource IconFont}" FontSize="18" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TrafficTitle" Style="{StaticResource SectionTitleStyle}" />
+                        </StackPanel>
 
                         <TextBlock
                             x:Name="TrafficErrorText"
@@ -259,7 +262,10 @@
                 Expanding="ServerMapCard_OnExpanding"
                 Collapsed="ServerMapCard_OnCollapsed">
                 <Expander.Header>
-                    <TextBlock x:Name="ServerMapTitle" Style="{StaticResource SectionTitleStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <FontIcon Glyph="&#xF52E;" FontFamily="{StaticResource IconFont}" FontSize="18" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ServerMapTitle" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Expander.Header>
             <StackPanel Spacing="12" HorizontalAlignment="Stretch">
                 <Grid>
@@ -295,15 +301,19 @@
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,4,0,0">
                     <StackPanel Orientation="Horizontal" Spacing="5">
-                        <Ellipse Width="7" Height="7" Fill="DodgerBlue" VerticalAlignment="Center" />
-                        <TextBlock x:Name="MapLegendServers" FontSize="11" Opacity="0.7" />
+                        <Ellipse Width="7" Height="7" Fill="LimeGreen" VerticalAlignment="Center" />
+                        <TextBlock x:Name="MapLegendOnline" FontSize="11" Opacity="0.7" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <Ellipse Width="7" Height="7" Fill="IndianRed" VerticalAlignment="Center" />
+                        <TextBlock x:Name="MapLegendOffline" FontSize="11" Opacity="0.7" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <Ellipse Width="7" Height="7" Fill="MediumOrchid" VerticalAlignment="Center" />
                         <TextBlock x:Name="MapLegendYou" FontSize="11" Opacity="0.7" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="5">
-                        <Ellipse Width="7" Height="7" Fill="YellowGreen" VerticalAlignment="Center" />
+                        <Ellipse Width="14" Height="9" Fill="SeaGreen" VerticalAlignment="Center" />
                         <TextBlock x:Name="MapLegendConnected" FontSize="11" Opacity="0.7" />
                     </StackPanel>
                 </StackPanel>
@@ -328,7 +338,10 @@
                 CornerRadius="{StaticResource CardCornerRadius}"
                 Expanding="HistoryCard_OnExpanding">
                 <Expander.Header>
-                    <TextBlock x:Name="HistoryHeaderText" Style="{StaticResource SectionTitleStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <FontIcon Glyph="&#xF2DE;" FontFamily="{StaticResource IconFont}" FontSize="18" VerticalAlignment="Center" />
+                        <TextBlock x:Name="HistoryHeaderText" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Expander.Header>
                 <StackPanel Spacing="8" Padding="4,8,4,4">
                     <TextBlock x:Name="HistoryEmptyText" Style="{StaticResource MutedTextStyle}" />
@@ -336,6 +349,7 @@
                     <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="HistoryRows" Spacing="6" Padding="0,0,18,0" />
                     </ScrollViewer>
+                    <HyperlinkButton x:Name="HistoryOutsideButton" Padding="0,4" Click="HistoryOutsideButton_OnClick" />
                 </StackPanel>
             </Expander>
 
@@ -348,7 +362,10 @@
                 HorizontalContentAlignment="Stretch"
                 CornerRadius="{StaticResource CardCornerRadius}">
                 <Expander.Header>
-                    <TextBlock x:Name="DetailsHeaderText" Style="{StaticResource SectionTitleStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <FontIcon Glyph="&#xF4A4;" FontFamily="{StaticResource IconFont}" FontSize="18" VerticalAlignment="Center" />
+                        <TextBlock x:Name="DetailsHeaderText" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Expander.Header>
                 <StackPanel Spacing="16" Padding="4,8,4,4">
                     <StackPanel x:Name="NetworkInfoPanel" Spacing="6" Visibility="Collapsed">
@@ -373,15 +390,38 @@
                     </StackPanel>
 
 
-                    <ScrollViewer x:Name="LogTextBox" Padding="0,0,18,18"
-                        Height="240" MinHeight="180"
-                        HorizontalScrollBarVisibility="Auto"
-                        VerticalScrollBarVisibility="Auto">
-                        <RichTextBlock x:Name="LogContent"
-                            Padding="6,6,24,24" FontFamily="Consolas" FontSize="12"
-                            IsTextSelectionEnabled="True"
-                            TextWrapping="NoWrap" />
-                    </ScrollViewer>
+                    <!-- Separate ScrollBars: the ScrollViewer's own indicators auto-hide and are hard to grab. -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ScrollViewer x:Name="LogTextBox"
+                            Height="240" MinHeight="180"
+                            HorizontalScrollMode="Enabled"
+                            HorizontalScrollBarVisibility="Hidden"
+                            VerticalScrollBarVisibility="Hidden"
+                            ViewChanged="LogTextBox_OnViewChanged"
+                            SizeChanged="LogScroll_OnSizeChanged">
+                            <RichTextBlock x:Name="LogContent"
+                                Padding="6" FontFamily="Consolas" FontSize="12"
+                                IsTextSelectionEnabled="True"
+                                TextWrapping="NoWrap"
+                                SizeChanged="LogScroll_OnSizeChanged" />
+                        </ScrollViewer>
+                        <ScrollBar x:Name="LogVerticalBar" Grid.Column="1"
+                            Orientation="Vertical" IndicatorMode="MouseIndicator"
+                            SmallChange="16" Maximum="0"
+                            ValueChanged="LogScrollBar_OnValueChanged" />
+                        <ScrollBar x:Name="LogHorizontalBar" Grid.Row="1"
+                            Orientation="Horizontal" IndicatorMode="MouseIndicator"
+                            SmallChange="16" Maximum="0"
+                            ValueChanged="LogScrollBar_OnValueChanged" />
+                    </Grid>
                 </StackPanel>
             </Expander>
         </StackPanel>

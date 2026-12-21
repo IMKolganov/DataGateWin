@@ -3,7 +3,7 @@ using DataGateWin.CrashReporting;
 
 namespace DataGateWin.Services.Traffic;
 
-/// <summary>One established VPN session. <see cref="EndedUtc"/> is null while it is still up.</summary>
+/// <summary>One VPN session or failed attempt. <see cref="EndedUtc"/> is null while it is still going.</summary>
 public sealed class ConnectionJournalEntry
 {
     /// <summary>The engine's session GUID; a locally generated one until the engine reports.</summary>
@@ -13,6 +13,10 @@ public sealed class ConnectionJournalEntry
     public string Key { get; set; } = "";
     public string ServerName { get; set; } = "";
     public DateTimeOffset StartedUtc { get; set; }
+    /// <summary>When connecting began; null for sessions the app only found already running.</summary>
+    public DateTimeOffset? AttemptUtc { get; set; }
+    /// <summary>True until the attempt reaches Connected; stays true if it never does.</summary>
+    public bool NeverConnected { get; set; }
     public DateTimeOffset? EndedUtc { get; set; }
     /// <summary>Last time the session was seen alive; closes entries left open by a crash or kill.</summary>
     public DateTimeOffset LastSeenUtc { get; set; }
@@ -40,6 +44,7 @@ public sealed class ConnectionJournal : IDisposable
     private readonly TimeSpan? _interval;
     private readonly List<ConnectionJournalEntry> _entries;
     private ConnectionJournalEntry? _active;
+    private ConnectionJournalEntry? _attempt;
     private VpnAdapterCounters? _last;
     private Timer? _timer;
     private int _sampling;
@@ -79,8 +84,34 @@ public sealed class ConnectionJournal : IDisposable
     public static string KeyFor(int serverId, string? serverName)
         => serverId > 0 ? "server:" + serverId : "profile:" + (serverName ?? "").Trim();
 
+    /// <summary>
+    /// Opens a history entry as soon as a connection is requested, so its log is kept even if it fails.
+    /// </summary>
+    public void BeginAttempt(int serverId, string? serverName)
+    {
+        lock (_gate)
+        {
+            if (_active is not null || _attempt is not null) return;
+            var now = _clock();
+            _attempt = new ConnectionJournalEntry
+            {
+                Key = KeyFor(serverId, serverName),
+                ServerName = serverName?.Trim() ?? "",
+                StartedUtc = now,
+                AttemptUtc = now,
+                LastSeenUtc = now,
+                NeverConnected = true,
+            };
+            Add(_attempt);
+            Save();
+        }
+
+        Changed?.Invoke();
+    }
+
     /// <summary>Safe to call repeatedly with the same state.</summary>
-    public void Observe(bool connected, int serverId, string? serverName)
+    /// <param name="pending">Still connecting or disconnecting: an open attempt has not failed yet.</param>
+    public void Observe(bool connected, int serverId, string? serverName, bool pending = false)
     {
         var changed = false;
         lock (_gate)
@@ -88,6 +119,10 @@ public sealed class ConnectionJournal : IDisposable
             if (!connected)
             {
                 changed = CloseActive();
+                if (pending)
+                    changed |= Identify(_attempt, serverId, serverName);
+                else
+                    changed |= CloseAttempt();
             }
             else
             {
@@ -98,16 +133,26 @@ public sealed class ConnectionJournal : IDisposable
                 {
                     CloseActive();
                     var now = _clock();
-                    _active = new ConnectionJournalEntry
+                    if (_attempt is { } attempt)
                     {
-                        Key = key,
-                        ServerName = serverName?.Trim() ?? "",
-                        StartedUtc = now,
-                        LastSeenUtc = now,
-                    };
-                    _entries.Add(_active);
-                    if (_entries.Count > MaxEntries)
-                        _entries.RemoveRange(0, _entries.Count - MaxEntries);
+                        Identify(attempt, serverId, serverName);
+                        attempt.NeverConnected = false;
+                        attempt.StartedUtc = attempt.LastSeenUtc = now;
+                        _active = attempt;
+                        _attempt = null;
+                    }
+                    else
+                    {
+                        _active = new ConnectionJournalEntry
+                        {
+                            Key = key,
+                            ServerName = serverName?.Trim() ?? "",
+                            StartedUtc = now,
+                            LastSeenUtc = now,
+                        };
+                        Add(_active);
+                    }
+
                     _last = null;
                     Save();
                     if (_interval is { } interval)
@@ -220,7 +265,37 @@ public sealed class ConnectionJournal : IDisposable
     public void Dispose()
     {
         lock (_gate)
+        {
             CloseActive();
+            CloseAttempt();
+        }
+    }
+
+    private void Add(ConnectionJournalEntry entry)
+    {
+        _entries.Add(entry);
+        if (_entries.Count > MaxEntries)
+            _entries.RemoveRange(0, _entries.Count - MaxEntries);
+    }
+
+    private static bool Identify(ConnectionJournalEntry? entry, int serverId, string? serverName)
+    {
+        if (entry is null || (serverId <= 0 && string.IsNullOrWhiteSpace(serverName))) return false;
+        var key = KeyFor(serverId, serverName);
+        var name = string.IsNullOrWhiteSpace(serverName) ? entry.ServerName : serverName.Trim();
+        if (entry.Key == key && entry.ServerName == name) return false;
+        entry.Key = key;
+        entry.ServerName = name;
+        return true;
+    }
+
+    private bool CloseAttempt()
+    {
+        if (_attempt is null) return false;
+        _attempt.EndedUtc = _attempt.LastSeenUtc = _clock();
+        _attempt = null;
+        Save();
+        return true;
     }
 
     private bool CloseActive()

@@ -57,7 +57,7 @@ public static bool IsOpenVpnDirect(VpnServerV2Dto? server) =>
         ?? Enumerable.Empty<VpnServerWithStatusV2Dto>();
 
     /// <summary>
-    /// Auto = online first, then least <see cref="VpnServerWithStatusV2Dto.CountConnectedClients"/>, with rotation.
+    /// Auto = online only (all if none is), least <see cref="VpnServerWithStatusV2Dto.CountConnectedClients"/> first, with rotation.
     /// Manual = server by id if present in filtered list.
     /// </summary>
     public async Task<VpnServerWithStatusV2Dto?> GetServerRowAsync(bool autoPick, int? manualServerId, CancellationToken ct)
@@ -81,9 +81,11 @@ public static bool IsOpenVpnDirect(VpnServerV2Dto? server) =>
             return row;
         }
 
-        var ranked = eligible
-            .OrderByDescending(x => x.VpnServerResponses.VpnServer.IsOnline)
-            .ThenBy(x => x.CountConnectedClients)
+        // Auto rotates through online servers only. If the status says none is online it may be wrong,
+        // so then every server is tried. A manual pick above is never filtered by status.
+        var online = eligible.Where(x => x.VpnServerResponses.VpnServer.IsOnline).ToList();
+        var ranked = (online.Count > 0 ? online : eligible)
+            .OrderBy(x => x.CountConnectedClients)
             .ToList();
 
         if (ranked.Count == 1)
