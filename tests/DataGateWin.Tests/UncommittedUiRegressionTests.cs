@@ -14,7 +14,7 @@ public sealed class UncommittedUiRegressionTests
     {
         var card = Named("Pages/Home/HomePage.xaml", "ConnectionCard");
         Assert.Equal("Stretch", (string?)card.Attribute("HorizontalAlignment"));
-        Assert.True(double.Parse(card.Attribute("MaxWidth")!.Value) > 320);
+        Assert.Null(card.Attribute("MaxWidth"));
     }
 
     [Theory]

@@ -29,6 +29,17 @@ internal static class OpenVpnAuthDialog
     {
         var stack = new StackPanel { Spacing = 12, MinWidth = 320 };
 
+        if (!string.IsNullOrWhiteSpace(requirement.ErrorMessage))
+        {
+            stack.Children.Add(new InfoBar
+            {
+                Severity = InfoBarSeverity.Error,
+                IsClosable = false,
+                IsOpen = true,
+                Message = requirement.ErrorMessage,
+            });
+        }
+
         TextBox? userBox = null;
         PasswordBox? passBox = null;
         CheckBox? rememberBox = null;
@@ -48,7 +59,7 @@ internal static class OpenVpnAuthDialog
             rememberBox = new CheckBox
             {
                 Content = Loc.T("Import_Auth_RememberPassword"),
-                IsChecked = requirement.HasSavedPassword,
+                IsChecked = requirement.PrefillRemember ?? requirement.HasSavedPassword,
             };
             var warning = new InfoBar
             {
@@ -102,6 +113,20 @@ internal static class OpenVpnAuthDialog
             Content = stack,
             XamlRoot = xamlRoot,
         };
+
+        // Username + password already known: only the 2FA code is left, so focus it.
+        var credsReady = !requirement.NeedUsernamePassword
+            || (!string.IsNullOrWhiteSpace(userBox?.Text) && !string.IsNullOrEmpty(passBox?.Password));
+        if (requirement.NeedChallenge && credsReady)
+        {
+            dialog.Opened += (_, _) =>
+            {
+                if (otpPassBox is not null)
+                    otpPassBox.Focus(FocusState.Programmatic);
+                else
+                    otpBox?.Focus(FocusState.Programmatic);
+            };
+        }
 
         dialog.Closing += (_, e) =>
         {

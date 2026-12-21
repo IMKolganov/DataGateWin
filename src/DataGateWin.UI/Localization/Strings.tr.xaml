@@ -401,4 +401,24 @@
     <x:String x:Key="Settings_CheckingUpdates">Checking for updates…</x:String>
     <x:String x:Key="Settings_UpToDate">You have the latest version</x:String>
     <x:String x:Key="Settings_UpdateCheckBusy">An update check is already running</x:String>
+    <x:String x:Key="Settings_Logs">Diagnostic logs</x:String>
+    <x:String x:Key="Settings_LogsHint">Saves the application and engine journal to disk, so a disconnect can be investigated even after a restart. Secrets are masked; old files are deleted automatically.</x:String>
+    <x:String x:Key="Settings_LogsEnable">Save logs to disk</x:String>
+    <x:String x:Key="Settings_LogsRetention">Keep logs for</x:String>
+    <x:String x:Key="Settings_LogsRetentionDaysFmt">{0} day(s)</x:String>
+    <x:String x:Key="Settings_LogsLocationFmt">Folder: {0}</x:String>
+    <x:String x:Key="Settings_LogsStatsFmt">Files: {0} · Size: {1} · From {2} to {3}</x:String>
+    <x:String x:Key="Settings_LogsEmpty">No log files yet.</x:String>
+    <x:String x:Key="Settings_LogsDisabled">Logging is turned off.</x:String>
+    <x:String x:Key="Settings_LogsOpenFolder">Open logs folder</x:String>
+    <x:String x:Key="Settings_LogsOpenLatest">Open latest log</x:String>
+    <x:String x:Key="Settings_LogsOpenFailed">Could not open the log file or folder.</x:String>
+    <x:String x:Key="Home_History_Title">Bağlantı geçmişi</x:String>
+    <x:String x:Key="Home_History_Empty">Henüz bağlantı yok</x:String>
+    <x:String x:Key="Home_History_Server">Sunucu</x:String>
+    <x:String x:Key="Home_History_Connected">Bağlanma</x:String>
+    <x:String x:Key="Home_History_Disconnected">Bağlantı kesilme</x:String>
+    <x:String x:Key="Home_History_Active">Etkin</x:String>
+    <x:String x:Key="Home_History_Received">Alınan</x:String>
+    <x:String x:Key="Home_History_Sent">Gönderilen</x:String>
 </ResourceDictionary>

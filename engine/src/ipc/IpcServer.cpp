@@ -566,7 +566,8 @@ namespace datagate::ipc
                     break;
 
                 std::string line = buffer.substr(0, pos);
-                std::cerr << "[ipc][control] recv: " << line << std::endl;
+                // Never echo the body: StartSession carries VPN keys, passwords and tokens.
+                std::cerr << "[ipc][control] recv bytes=" << line.size() << std::endl;
                 buffer.erase(0, pos + 1);
 
                 TrimRightCr(line);

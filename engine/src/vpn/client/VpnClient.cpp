@@ -307,6 +307,20 @@ namespace datagate::vpn
         std::string _dynamicChallengeInfo{};
     };
 
+    bool VpnClient::TunBytes(uint64_t& bytesIn, uint64_t& bytesOut) const
+    {
+        if (!_impl || !_impl->IsConnected())
+            return false;
+
+        const auto stats = _impl->tun_stats();
+        if (stats.bytesIn < 0 || stats.bytesOut < 0)
+            return false;
+
+        bytesIn = static_cast<uint64_t>(stats.bytesIn);
+        bytesOut = static_cast<uint64_t>(stats.bytesOut);
+        return true;
+    }
+
     VpnClient::VpnClient()
         : _impl(std::make_unique<Impl>(*this))
     {

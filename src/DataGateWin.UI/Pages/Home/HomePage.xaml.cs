@@ -65,6 +65,7 @@ public sealed partial class HomePage : Page
         UiThemeBrushes.ApplyMissingCardChrome(this);
         ApplyHomeCardTheme();
         _controller = controller;
+        ServerMapCard.IsExpanded = App.Settings.HomeServerMapExpanded;
         try
         {
             TrafficChart.FlowDirection = FlowDirection.LeftToRight;
@@ -92,6 +93,7 @@ public sealed partial class HomePage : Page
         Traffic.ApplyChrome();
         UpdateServerMap();
         Bindings.Update();
+        RefreshHistory();
 
         var prev = ServerModeCombo.SelectedIndex;
         ServerModeCombo.Items.Clear();
@@ -114,6 +116,7 @@ public sealed partial class HomePage : Page
         }
 
         ApplyLocalizedChrome();
+        AttachHistory();
 
         _serversApi ??= new OpenVpnServersApiClient(App.AuthedApiHttp);
 
@@ -143,7 +146,16 @@ public sealed partial class HomePage : Page
         await EnsureAccessTokenForApiAsync();
 
         if (HomeServerListLoadPolicy.ShouldForceRefreshOnHomeLoaded(_suppressServerListFetch))
-            await EnsureManualServerListReadyAsync(forceRefresh: true);
+        {
+            try
+            {
+                await EnsureManualServerListReadyAsync(forceRefresh: true);
+            }
+            catch (Exception ex)
+            {
+                CrashReporter.ReportNonFatal(ex, "HomePage.OnLoaded.ServerList");
+            }
+        }
 
         try
         {
@@ -187,6 +199,7 @@ public sealed partial class HomePage : Page
     private void HomePage_OnUnloaded(object sender, RoutedEventArgs e)
     {
         CancelUserLocationRequest();
+        DetachHistory();
         if (_languageHookAttached)
         {
             WinUiLanguageService.LanguageChanged -= OnUiLanguageChanged;
@@ -216,6 +229,8 @@ public sealed partial class HomePage : Page
         // The hero sits directly on the page backdrop.
         UiThemeBrushes.ApplyNeutralBackground(this);
         UiThemeBrushes.ApplyCardBackground(TrafficLogsCard);
+        UiThemeBrushes.ApplyCardBackground(HistoryCard);
+        UiThemeBrushes.ApplyCardBackground(ServerMapCard);
     }
 
     private void ApplyTrafficColors()
@@ -371,6 +386,7 @@ public sealed partial class HomePage : Page
     {
         UpdateManualRowVisibility();
         SaveVpnHomeSettingsFromUi();
+        RefreshHistory();
 
         _controller.ReapplyUiToLastState();
 
@@ -395,16 +411,29 @@ public sealed partial class HomePage : Page
     {
         SaveVpnHomeSettingsFromUi();
         if (!_suppressSettingsSave) UpdateServerMap();
+        RefreshHistory();
     }
 
     private void ImportedProfileCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
-        => SaveVpnHomeSettingsFromUi();
+    {
+        SaveVpnHomeSettingsFromUi();
+        RefreshHistory();
+    }
 
     private void RefreshImportedButton_OnClick(object sender, RoutedEventArgs e)
         => RebuildImportedProfileCombo();
 
     private async void RefreshServersButton_OnClick(object sender, RoutedEventArgs e)
-        => await EnsureManualServerListReadyAsync(forceRefresh: true);
+    {
+        try
+        {
+            await EnsureManualServerListReadyAsync(forceRefresh: true);
+        }
+        catch (Exception ex)
+        {
+            CrashReporter.ReportNonFatal(ex, "HomePage.RefreshServers");
+        }
+    }
 
     private async Task EnsureManualServerListReadyAsync(bool forceRefresh)
     {
@@ -796,6 +825,7 @@ public sealed partial class HomePage : Page
         timer.IsRepeating = true;
         timer.Tick += TrafficTimer_OnTick;
         _trafficTimer = timer;
+        _controller.EngineTrafficReported += OnEngineTraffic;
         timer.Start();
         SampleTraffic();
     }
@@ -807,6 +837,7 @@ public sealed partial class HomePage : Page
             return;
 
         _trafficTimer = null;
+        _controller.EngineTrafficReported -= OnEngineTraffic;
         timer.Stop();
         timer.Tick -= TrafficTimer_OnTick;
     }
@@ -817,10 +848,36 @@ public sealed partial class HomePage : Page
         catch (Exception ex) { ShowTrafficFault(LiveTrafficError.LocKey(ex), ex); }
     }
 
+    // Engine reports drive the chart as they arrive; polling them would beat against their 1 s period.
+    private void OnEngineTraffic(EngineTrafficReading reading) => DispatchUi(() =>
+    {
+        if (_trafficTimer is not null)
+            PushTraffic(reading.ToCounters(), reading.ReceivedUtc);
+    });
+
+    private void PushTraffic(VpnAdapterCounters? counters, DateTime utcNow)
+    {
+        try
+        {
+            _trafficFaultReported = false;
+            var tick = _trafficRates.Push(counters, utcNow);
+            Traffic.Push(tick);
+            TrafficChart.Update(Traffic.InSamples, Traffic.OutSamples);
+        }
+        catch (Exception ex)
+        {
+            ShowTrafficFault(LiveTrafficError.LocKey(ex), ex);
+        }
+    }
+
+    /// <summary>Adapter counters: only a fallback while the engine reports nothing.</summary>
     private void SampleTraffic()
     {
         try
         {
+            if (_controller.LastEngineTraffic?.IsFresh(DateTime.UtcNow) == true)
+                return;
+
             var read = _trafficSampler.TryRead();
             if (read.Failed)
             {
@@ -828,10 +885,7 @@ public sealed partial class HomePage : Page
                 return;
             }
 
-            _trafficFaultReported = false;
-            var tick = _trafficRates.Push(read.Counters, DateTime.UtcNow);
-            Traffic.Push(tick);
-            TrafficChart.Update(Traffic.InSamples, Traffic.OutSamples);
+            PushTraffic(read.Counters, DateTime.UtcNow);
         }
         catch (Exception ex)
         {
@@ -917,9 +971,18 @@ public sealed partial class HomePage : Page
     {
         for (var i = 0; i < 50; i++)
         {
-            var t = await App.Session.GetValidAccessTokenAsync(CancellationToken.None);
-            if (!string.IsNullOrWhiteSpace(t))
+            try
+            {
+                var t = await App.Session.GetValidAccessTokenAsync(CancellationToken.None);
+                if (!string.IsNullOrWhiteSpace(t))
+                    return;
+            }
+            catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or OperationCanceledException)
+            {
+                // No network (e.g. right after resume from sleep): don't crash the async-void Loaded handler.
+                CrashReporter.ReportNonFatal(ex, "HomePage.EnsureAccessTokenForApiAsync");
                 return;
+            }
             await Task.Delay(100);
         }
     }

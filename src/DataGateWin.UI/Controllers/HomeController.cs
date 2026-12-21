@@ -12,6 +12,8 @@ using DataGateWin.Services.Ui;
 using DataGateWin.Services.VpnServers;
 using DataGateWin.Services.Xray;
 
+using DataGateWin.Services.Traffic;
+
 namespace DataGateWin.Controllers;
 
 public sealed class HomeController : IDisposable
@@ -75,6 +77,15 @@ public sealed class HomeController : IDisposable
 
     /// <summary>Fired on every VPN UI state change (engine and user actions). Used by tray toasts.</summary>
     public event Action<UiState, string>? UiStateChanged;
+
+    /// <summary>History of established sessions; recorded even while Home is not shown.</summary>
+    public ConnectionJournal Journal { get; } = ConnectionJournal.CreateDefault();
+
+    /// <summary>Last live engine totals; null once the session's final report arrived.</summary>
+    public EngineTrafficReading? LastEngineTraffic { get; private set; }
+
+    /// <summary>Raised from the IPC thread for every live engine report.</summary>
+    public event Action<EngineTrafficReading>? EngineTrafficReported;
 
     public UiState LastUiState => _lastUiState;
     public string LastStatusText => _lastStatusText;
@@ -567,11 +578,50 @@ public sealed class HomeController : IDisposable
         ClearSessionInfo();
         Log(Loc.T("Home_Error_OpenVpnAuth"));
         ApplyKeyed(UiState.Idle, "Home_Error_OpenVpnAuth");
-        _ = ContinueOpenVpnDynamicChallengeAsync(challenge);
+        _ = ContinueOpenVpnDynamicChallengeAsync(challenge.ToRequirement());
         return true;
     }
 
-    private async Task ContinueOpenVpnDynamicChallengeAsync(OpenVpnDynamicChallenge challenge)
+    /// <summary>Server rejected the credentials / 2FA code we just sent: reopen the prompt with an error.</summary>
+    private bool TryBeginOpenVpnAuthRetry(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)
+            || raw.IndexOf("AUTH_FAILED", StringComparison.OrdinalIgnoreCase) < 0
+            || _connectImportedProfileId is not Guid id
+            || _connectImportedCreds is not { } last
+            || PromptOpenVpnAuthAsync is null)
+            return false;
+
+        var profile = _importedProfiles.Get(id);
+        if (profile is null)
+            return false;
+
+        if (Interlocked.CompareExchange(ref _dynamicChallengeBusy, 1, 0) != 0)
+            return true;
+
+        var baseReq = OpenVpnAuthDetector.ForConnect(profile.ConfigText, last.Username);
+        var requirement = new OpenVpnAuthRequirement
+        {
+            NeedUsernamePassword = baseReq.NeedUsernamePassword,
+            NeedChallenge = baseReq.NeedChallenge || !string.IsNullOrEmpty(last.DynamicChallengeCookie),
+            ChallengePrompt = baseReq.ChallengePrompt,
+            ChallengeEcho = baseReq.ChallengeEcho,
+            PrefillUsername = last.Username,
+            PrefillPassword = last.Password,
+            PrefillRemember = last.RememberPassword ?? false,
+            ErrorMessage = Loc.T("Home_Error_OpenVpnAuthFailed"),
+        };
+
+        _desiredConnected = false;
+        CancelConnectWatchdog();
+        ClearSessionInfo();
+        Log(Loc.T("Home_Error_OpenVpnAuthFailed"));
+        ApplyKeyed(UiState.Idle, "Home_Error_OpenVpnAuthFailed");
+        _ = ContinueOpenVpnDynamicChallengeAsync(requirement);
+        return true;
+    }
+
+    private async Task ContinueOpenVpnDynamicChallengeAsync(OpenVpnAuthRequirement requirement)
     {
         try
         {
@@ -579,7 +629,7 @@ public sealed class HomeController : IDisposable
             if (prompt is null)
                 return;
 
-            var creds = await prompt(challenge.ToRequirement()).ConfigureAwait(false);
+            var creds = await prompt(requirement).ConfigureAwait(false);
             if (creds is null)
             {
                 ApplyKeyed(UiState.Idle, "Home_Error_Canceled");
@@ -644,6 +694,18 @@ public sealed class HomeController : IDisposable
 
     private void HandleEngineEvent(EngineEvent ev)
     {
+        if (ev.Kind == EngineEventKind.Traffic)
+        {
+            Journal.Report(ev.SessionId, ev.BytesIn, ev.BytesOut, ev.IsFinal);
+            var reading = ev.IsFinal
+                ? null
+                : new EngineTrafficReading(ev.SessionId, ev.BytesIn, ev.BytesOut, DateTime.UtcNow);
+            LastEngineTraffic = reading;
+            if (reading is not null)
+                EngineTrafficReported?.Invoke(reading);
+            return;
+        }
+
         if (ev.Kind == EngineEventKind.StateChanged)
         {
             if (EngineState.IsIdle(ev.State) || EngineState.NeedsCleanup(ev.State))
@@ -695,7 +757,7 @@ public sealed class HomeController : IDisposable
         if (ev.Kind == EngineEventKind.Disconnected)
         {
             var rawReason = ev.Reason;
-            if (TryBeginOpenVpnDynamicChallenge(rawReason))
+            if (TryBeginOpenVpnDynamicChallenge(rawReason) || TryBeginOpenVpnAuthRetry(rawReason))
                 return;
 
             Log(Loc.T("Home_Log_DisconnectedLineFmt",
@@ -732,7 +794,8 @@ public sealed class HomeController : IDisposable
 
         if (ev.Kind == EngineEventKind.Error)
         {
-            if (TryBeginOpenVpnDynamicChallenge(ev.Message) || TryBeginOpenVpnDynamicChallenge(ev.Code))
+            if (TryBeginOpenVpnDynamicChallenge(ev.Message) || TryBeginOpenVpnDynamicChallenge(ev.Code)
+                || TryBeginOpenVpnAuthRetry(ev.Message) || TryBeginOpenVpnAuthRetry(ev.Code))
                 return;
 
             CancelConnectWatchdog();
@@ -864,6 +927,7 @@ public sealed class HomeController : IDisposable
         if (previous == UiState.Connecting && state is UiState.Idle or UiState.Connected)
             AddConnectionProgress(statusText);
         _lastStatusText = statusText;
+        Journal.Observe(state == UiState.Connected, _sessionInfo?.ServerId ?? 0, _sessionInfo?.ServerName);
 
         var network = state is UiState.Connected or UiState.Connecting or UiState.Disconnecting
             ? _sessionInfo
@@ -883,9 +947,12 @@ public sealed class HomeController : IDisposable
 
     private void Log(string line)
     {
+        // Persist first: lines must survive UI detach / restart (engine + app journal).
+        DataGateWin.Services.Logging.FileLogStore.Default.Write(line);
+
         Action<string>? sink;
         lock (_uiLock) { sink = _log; }
-        sink?.Invoke(line);
+        sink?.Invoke(DataGateWin.Services.Logging.LogRedactor.Redact(line));
     }
 
     private void BeginConnectCts(CancellationToken lifetime)
@@ -955,6 +1022,7 @@ public sealed class HomeController : IDisposable
         _lifetimeCts = null;
 
         DetachUi();
+        Journal.Dispose();
         _engine.Dispose();
         _opLock.Dispose();
     }

@@ -6,8 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>DataGateWin.CrashReporting</RootNamespace>
     <AssemblyName>DataGateWin.CrashReporting</AssemblyName>
-    <AssemblyVersion>1.0.23</AssemblyVersion>
-    <FileVersion>1.0.23</FileVersion>
+    <AssemblyVersion>1.0.25</AssemblyVersion>
+    <FileVersion>1.0.25</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>
