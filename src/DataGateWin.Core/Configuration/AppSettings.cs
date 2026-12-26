@@ -7,6 +7,11 @@ public sealed class AppSettings
     /// <summary>UI language: <c>system</c> (follow Windows display language) or a supported code from <see cref="Localization.UiLocale"/> (same list as the Android app).</summary>
     public string UiLanguage { get; set; } = "system";
 
+    /// <summary>
+    /// Legacy. The installation id now lives in <c>%LOCALAPPDATA%\DataGateWin\installation.id</c>
+    /// (<c>InstallationIdService</c>); this value is only read once to migrate ids issued by older builds.
+    /// Saving a stale <see cref="AppSettings"/> must not be able to lose the id.
+    /// </summary>
     public string? InstallationId { get; set; }
 
     /// <summary>Home: pick best WSS server automatically (Linux default).</summary>
