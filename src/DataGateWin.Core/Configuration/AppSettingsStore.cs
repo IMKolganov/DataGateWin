@@ -47,7 +47,18 @@ public static class AppSettingsStore
                 new JsonSerializerOptions { WriteIndented = true }
             );
 
-            File.WriteAllText(FilePath, json);
+            // Atomic replace: a concurrent LoadSafe must never see a half-written file.
+            var tmp = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(tmp, json);
+                File.Move(tmp, FilePath, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(tmp))
+                    File.Delete(tmp);
+            }
         }
         catch (Exception ex)
         {
