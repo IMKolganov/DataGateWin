@@ -40,11 +40,7 @@ public sealed partial class HomePage
             var label = Loc.T("Home_Map_YourIpLocation");
             var marker = new Button
             {
-                Width = 20, Height = 20, MinWidth = 0, MinHeight = 0,
-                Padding = new Thickness(0), CornerRadius = new CornerRadius(10),
-                Background = new SolidColorBrush(Microsoft.UI.Colors.MediumOrchid),
-                BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
-                BorderThickness = new Thickness(3),
+                Padding = new Thickness(0), CornerRadius = new CornerRadius(12),
                 RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
                 RenderTransform = new ScaleTransform(),
                 Flyout = new Flyout
@@ -52,12 +48,12 @@ public sealed partial class HomePage
                     Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, MaxWidth = 280 },
                 },
             };
-            foreach (var key in new[] { "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" })
-                marker.Resources[key] = new SolidColorBrush(Microsoft.UI.Colors.MediumOrchid);
             ToolTipService.SetToolTip(marker, label);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(marker, label);
-            Canvas.SetLeft(marker, (location.Longitude + 180) * 2 - 10);
-            Canvas.SetTop(marker, (90 - location.Latitude) * 2 - 10);
+            // Below the point: when connected, the server label stands above the very same spot.
+            StyleMapPill(marker, location.CountryCode, Loc.T("Home_Map_LegendYou"),
+                MapViewportMath.Project(location.Latitude, location.Longitude),
+                Microsoft.UI.Colors.MediumOrchid, highlighted: true, priority: 4, below: true);
             Canvas.SetZIndex(marker, 10);
             ServerMapMarkers.Children.Add(marker);
         }

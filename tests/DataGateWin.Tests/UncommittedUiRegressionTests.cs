@@ -14,7 +14,7 @@ public sealed class UncommittedUiRegressionTests
     {
         var card = Named("Pages/Home/HomePage.xaml", "ConnectionCard");
         Assert.Equal("Stretch", (string?)card.Attribute("HorizontalAlignment"));
-        Assert.True(double.Parse(card.Attribute("MaxWidth")!.Value) > 320);
+        Assert.Null(card.Attribute("MaxWidth"));
     }
 
     [Theory]
@@ -54,10 +54,12 @@ public sealed class UncommittedUiRegressionTests
     public void ServerMarkers_HoverDoesNotReplaceStatusColor_AndIdentityUsesId()
     {
         var source = Read("Pages/Home/HomePage.ServerMap.cs");
-        Assert.Contains("button.Content = new Microsoft.UI.Xaml.Shapes.Ellipse", source);
-        Assert.Contains("Fill = new SolidColorBrush(color)", source);
+        var pills = Read("Pages/Home/HomePage.MapPills.cs");
+        Assert.Contains("button.Content = content;", pills);
+        Assert.Contains("Fill = new SolidColorBrush(color)", pills);
         Assert.Contains("row.Id == _heroServerId", source);
-        Assert.Contains("row.Online && _controller.LastUiState == UiState.Idle", source);
+        Assert.Contains("IsEnabled = _controller.LastUiState == UiState.Idle,", source);
+        Assert.DoesNotContain("row.Online &&", source); // offline servers can be picked by hand
         Assert.Contains("MapViewportMath.Project(latitude, longitude)", source);
         Assert.Contains("Latitude = srv.Latitude", Read("Pages/Home/HomePage.xaml.cs"));
         Assert.Contains("Longitude = srv.Longitude", Read("Pages/Home/HomePage.xaml.cs"));

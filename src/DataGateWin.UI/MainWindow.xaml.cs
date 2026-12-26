@@ -116,14 +116,21 @@ public sealed partial class MainWindow : Window
         ReportRowText.Text = Loc.T("Home_ReportIssue");
         ToolTipService.SetToolTip(TelegramRowButton, Loc.T("Telegram_SubscribeHint"));
         ToolTipService.SetToolTip(ReportRowButton, Loc.T("Home_ReportIssue"));
+        ToolTipService.SetToolTip(UserProfileButton, Loc.T("Account_Title"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UserProfileButton, Loc.T("Account_Title"));
     }
 
-    private void NavView_PaneStateChanged(NavigationView sender, object args)
-        => UpdatePaneFooterLayout();
+    // Re-layout when the animation starts: the Opened/Closed events arrive after it, visibly late.
+    private void NavView_PaneOpening(NavigationView sender, object args)
+        => UpdatePaneFooterLayout(expanded: true);
 
-    private void UpdatePaneFooterLayout()
+    private void NavView_PaneClosing(NavigationView sender, NavigationViewPaneClosingEventArgs args)
+        => UpdatePaneFooterLayout(expanded: false);
+
+    private void UpdatePaneFooterLayout() => UpdatePaneFooterLayout(NavView.IsPaneOpen);
+
+    private void UpdatePaneFooterLayout(bool expanded)
     {
-        var expanded = NavView.IsPaneOpen;
         TelegramRowText.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         ReportRowText.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         var rowAlign = expanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
@@ -136,6 +143,9 @@ public sealed partial class MainWindow : Window
         else
             Grid.SetColumnSpan(UserAvatarBorder, 2);
         PaneFooterRoot.Margin = expanded ? new Thickness(8, 4, 8, 8) : new Thickness(0, 4, 0, 8);
+        // The footer sizes to its content; pin it to the compact pane so icons centre under the menu icons.
+        PaneFooterRoot.Width = expanded ? double.NaN : NavView.CompactPaneLength;
+        PaneFooterRoot.HorizontalAlignment = expanded ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
     }
 
     private async Task ApplyUserPaneFooterAsync()
@@ -149,11 +159,9 @@ public sealed partial class MainWindow : Window
         var token = App.Session.Current?.Token;
         var displayName = AccountDisplay.TryResolveDisplayName(token) ?? Loc.T("Common_Unknown");
         UserDisplayName.Text = displayName;
-        ToolTipService.SetToolTip(UserDisplayName, displayName);
         var email = JwtClaimReader.GetEmailFromBearerToken(token);
         UserEmail.Text = email ?? string.Empty;
         UserEmail.Visibility = string.IsNullOrWhiteSpace(email) ? Visibility.Collapsed : Visibility.Visible;
-        ToolTipService.SetToolTip(UserEmail, email);
         UserAvatarInitials.Text = AccountDisplay.GetInitials(displayName);
 
         var picUrl = JwtClaimReader.GetProfileImageUrlFromBearerToken(token);
@@ -364,6 +372,31 @@ public sealed partial class MainWindow : Window
             await new ReportIssueDialog().ShowAsync(fe.XamlRoot);
     }
 
+    private async void UserProfile_OnClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (Content is not FrameworkElement fe || fe.XamlRoot is null)
+                return;
+            switch (await new AccountDialog().ShowAsync(
+                fe.XamlRoot, fe.ActualTheme, UserAvatarBrush.ImageSource, UserAvatarInitials.Text))
+            {
+                case AccountAction.ReportProblem:
+                    await new ReportIssueDialog().ShowAsync(fe.XamlRoot);
+                    break;
+                case AccountAction.Logout:
+                    await LogoutFlow.RunAsync(fe.XamlRoot, _authState);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashReporter.ReportNonFatal(ex, "MainWindow.AccountDialog");
+        }
+    }
+
+    public Task<bool> DisconnectForLogoutAsync() => _homeController.DisconnectForLogoutAsync();
+
     private void TelegramChannel_OnClick(object sender, RoutedEventArgs e)
         => TelegramChannel.OpenPublicChannel();
 
@@ -387,7 +420,7 @@ public sealed partial class MainWindow : Window
                     var profile = _homeController.ListImportedProfiles().FirstOrDefault(p => p.Id == profileId);
                     if (profile is null
                         || (profile.Protocol == ImportedVpnProtocol.OpenVpn
-                            && OpenVpnAuthDetector.ForConnect(profile.ConfigText, profile.LastAuthUsername).NeedsPrompt))
+                            && OpenVpnAuthDetector.ForConnect(profile).NeedsPrompt))
                     {
                         AppWindow.Show();
                         Activate();

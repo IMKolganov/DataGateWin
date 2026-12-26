@@ -13,7 +13,7 @@ public static class ClientIdentity
 {
     public static string Name => ClientNames.Windows;
 
-    /// <summary>Entry assembly build version (<c>AssemblyVersion</c> in the csproj, e.g. <c>1.0.23</c>).</summary>
+    /// <summary>Entry assembly build version (<c>AssemblyVersion</c> in the csproj, e.g. <c>1.0.24</c>).</summary>
     public static string Version { get; } = ResolveVersion(Assembly.GetEntryAssembly());
 
     /// <summary>Raised once per rejection (HTTP 400 with <c>data.code</c> = <c>client_*</c>): this build must be updated.</summary>

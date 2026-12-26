@@ -5,7 +5,6 @@ using DataGateWin.Services.Ui;
 using DataGateWin.Services.VpnServers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 
 namespace DataGateWin.Pages.Home;
 
@@ -13,12 +12,14 @@ public sealed partial class HomePage
 {
     private void UpdateServerMap()
     {
-        RefreshMapButton.IsEnabled = _controller.LastUiState == UiState.Idle;
+        // Refreshing only reloads the list, so it is safe while connected; picking a server is not.
+        RefreshMapButton.IsEnabled = _controller.LastUiState is UiState.Idle or UiState.Connected;
         ToolTipService.SetToolTip(RefreshMapButton, Loc.T("Home_Refresh"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(RefreshMapButton, Loc.T("Home_Refresh"));
         ServerMapTitle.Text = Loc.T("Home_Map_Title");
         ServerMapHint.Text = Loc.T("Home_Map_Hint");
-        MapLegendServers.Text = Loc.T("Home_Map_LegendServers");
+        MapLegendOnline.Text = Loc.T("Common_Online");
+        MapLegendOffline.Text = Loc.T("Common_Offline");
         MapLegendYou.Text = Loc.T("Home_Map_LegendYou");
         MapLegendConnected.Text = Loc.T("Home_Map_LegendConnected");
         ServerMapMarkers.Children.Clear();
@@ -61,40 +62,23 @@ public sealed partial class HomePage
                 row.Id == (ManualServerCombo.SelectedItem as HomeVpnServerListItem)?.Id);
             var connected = _controller.LastUiState == UiState.Connected && servers.Any(row =>
                 _heroServerId > 0 ? row.Id == _heroServerId : row.Name == _heroServerName);
-            var color = connected ? Microsoft.UI.Colors.YellowGreen
+            var online = servers.Any(row => row.Online);
+            var color = connected ? Microsoft.UI.Colors.LimeGreen
                 : selected ? Microsoft.UI.Colors.DeepSkyBlue
-                : servers.Any(row => row.Online) ? Microsoft.UI.Colors.DodgerBlue : Microsoft.UI.Colors.Gray;
+                : online ? Microsoft.UI.Colors.LimeGreen : Microsoft.UI.Colors.IndianRed;
 
             Button CreatePicker(bool marker)
             {
                 var button = new Button
                 {
+                    // Map labels get their content from StyleMapPill.
                     Content = marker ? null : ServerNameUi.CreateRow(flaggedLocationLabel),
                     Padding = marker ? new Thickness(0) : new Thickness(12, 8, 12, 8),
                     Margin = marker ? new Thickness(0) : new Thickness(0, 0, 8, 8),
-                    CornerRadius = new CornerRadius(marker ? 8 : 12),
+                    CornerRadius = new CornerRadius(12),
                     // Keep markers colored while connected; disable selection in the menu.
                     IsEnabled = marker || _controller.LastUiState == UiState.Idle,
                 };
-                if (marker)
-                {
-                    button.Width = button.Height = 14;
-                    button.MinWidth = button.MinHeight = 0;
-                    // Draw the marker as content, so Button's hover/pressed states cannot
-                    // replace its status color with the standard grey background.
-                    button.Content = new Microsoft.UI.Xaml.Shapes.Ellipse
-                    {
-                        Width = 14,
-                        Height = 14,
-                        Fill = new SolidColorBrush(color),
-                        Stroke = new SolidColorBrush(Microsoft.UI.Colors.White),
-                        StrokeThickness = selected || connected ? 2 : 1,
-                    };
-                    button.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-                    button.BorderThickness = new Thickness(0);
-                    foreach (var key in new[] { "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" })
-                        button.Resources[key] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-                }
                 ToolTipService.SetToolTip(button, locationLabel);
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
                 var flyout = new MenuFlyout();
@@ -103,7 +87,8 @@ public sealed partial class HomePage
                     var item = new MenuFlyoutItem
                     {
                         Text = CreateServerListItem(row).Label,
-                        IsEnabled = row.Online && _controller.LastUiState == UiState.Idle,
+                        // Offline servers stay selectable (the label says so): the status may be wrong.
+                        IsEnabled = _controller.LastUiState == UiState.Idle,
                     };
                     item.Click += (_, _) => SelectMapServer(row.Id);
                     flyout.Items.Add(item);
@@ -120,10 +105,15 @@ public sealed partial class HomePage
                 continue;
             mapped += servers.Count;
             var marker = CreatePicker(true);
-            marker.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-            marker.RenderTransform = new ScaleTransform();
-            Canvas.SetLeft(marker, point.X - 7);
-            Canvas.SetTop(marker, point.Y - 7);
+            var caption = servers.Count > 1 ? $"{title} · {servers.Count}" : title;
+            var clients = servers.Sum(row => row.Clients);
+            // Color alone is not enough for everyone: say the status in the tooltip and to screen readers.
+            var description = $"{locationLabel} · {Loc.T(online ? "Common_Online" : "Common_Offline")}";
+            ToolTipService.SetToolTip(marker, description);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(marker, $"{description} · {clients}");
+            // The more important label keeps its caption and is drawn on top when two collide.
+            var priority = connected ? 3 : selected ? 2 : online ? 1 : 0;
+            StyleMapPill(marker, country, caption, point, color, selected || connected, priority, online, connected, clients);
             ServerMapMarkers.Children.Add(marker);
         }
         UpdateMapMarkerScale();

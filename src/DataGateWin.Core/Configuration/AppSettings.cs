@@ -15,9 +15,18 @@ public sealed class AppSettings
     /// <summary>Home: when <see cref="HomeVpnAutoPickServer"/> is false, OpenVPN server id from get-all-with-status.</summary>
     public int HomeVpnManualServerId { get; set; }
 
+    /// <summary>Home server map is unfolded; the user may hide it.</summary>
+    public bool HomeServerMapExpanded { get; set; } = true;
+
     /// <summary>Home: imported profile selected in “Imported profile…” mode.</summary>
     public Guid? HomeVpnImportedProfileId { get; set; }
 
     /// <summary>Home: show the engine journal under the live traffic graph. Hidden by default.</summary>
     public bool HomeShowEngineLogs { get; set; }
+
+    /// <summary>Save the application + engine journal to disk (<c>%LOCALAPPDATA%\DataGateWin\logs</c>).</summary>
+    public bool FileLoggingEnabled { get; set; } = true;
+
+    /// <summary>How many days of log files to keep (today counts as day 1).</summary>
+    public int LogRetentionDays { get; set; } = 3;
 }

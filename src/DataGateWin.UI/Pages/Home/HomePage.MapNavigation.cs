@@ -1,5 +1,7 @@
+using DataGateWin.Configuration;
 using DataGateWin.Services.VpnServers;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -16,10 +18,89 @@ public sealed partial class HomePage
 
     private void ServerMapViewport_OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (ServerMapContent is null || e.NewSize.Width <= 0) return;
+        UpdateMapSize();
+    }
+
+    private void ServerMapCard_OnExpanding(Expander sender, ExpanderExpandingEventArgs args)
+    {
+        SaveMapExpanded(true);
+        RedrawMapAfterExpand();
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _mapRedrawTimer;
+
+    /// <summary>
+    /// Markers do not survive collapse/expand: WinUI renders them clipped, jumping or not at all.
+    /// Hide them while the expand animation runs, then rebuild and show them.
+    /// </summary>
+    private void RedrawMapAfterExpand()
+    {
+        ServerMapMarkers.Opacity = 0;
+        if (_mapRedrawTimer is null)
+        {
+            _mapRedrawTimer = DispatcherQueue.CreateTimer();
+            _mapRedrawTimer.Interval = TimeSpan.FromMilliseconds(400);
+            _mapRedrawTimer.IsRepeating = false;
+            _mapRedrawTimer.Tick += (_, _) =>
+            {
+                try
+                {
+                    if (!IsLoaded || !ServerMapCard.IsExpanded) return;
+                    UpdateMapSize();
+                    UpdateServerMap();
+                }
+                catch (Exception ex)
+                {
+                    CrashReporting.CrashReporter.ReportNonFatal(ex, "HomePage.RedrawMapAfterExpand");
+                }
+                finally
+                {
+                    ServerMapMarkers.Opacity = 1;
+                }
+            };
+        }
+
+        // Restart the delay if the card is toggled again before the previous one elapsed.
+        _mapRedrawTimer.Stop();
+        _mapRedrawTimer.Start();
+    }
+
+    private void ServerMapCard_OnCollapsed(Expander sender, ExpanderCollapsedEventArgs args) => SaveMapExpanded(false);
+
+    private static void SaveMapExpanded(bool expanded)
+    {
+        var settings = App.Settings;
+        if (settings.HomeServerMapExpanded == expanded) return;
+        settings.HomeServerMapExpanded = expanded;
+        AppSettingsStore.SaveSafe(settings);
+    }
+
+    private const double ConnectRowStackWidth = 820;
+
+    private void ConnectRow_OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var stacked = e.NewSize.Width < ConnectRowStackWidth;
+        Grid.SetColumnSpan(ServerPicker, stacked ? 2 : 1);
+        Grid.SetRow(ConnectActions, stacked ? 1 : 0);
+        Grid.SetColumn(ConnectActions, stacked ? 0 : 1);
+        Grid.SetColumnSpan(ConnectActions, stacked ? 2 : 1);
+    }
+
+    private void HomeScroll_OnSizeChanged(object sender, SizeChangedEventArgs e) => UpdateMapSize();
+
+    private void UpdateMapSize()
+    {
+        if (ServerMapContent is null || ServerMapViewport is null) return;
+        var available = ServerMapViewport.ActualWidth;
+        if (available <= 0) return;
+        // The map follows the page width, but never outgrows the window: the wheel zooms over the map,
+        // so part of the page must stay visible around it.
+        var maxHeight = Math.Max(360, HomeScroll.ActualHeight * 0.8);
+        var height = Math.Min(available * 330 / 720, maxHeight);
+        ServerMapViewport.Height = height;
         // Keep the whole world visible at 1x; zoom then expands the scrollable area.
-        ServerMapContent.Width = Math.Min(e.NewSize.Width, e.NewSize.Height * 720 / 330);
-        ServerMapContent.Height = ServerMapContent.Width * 330 / 720;
+        ServerMapContent.Width = Math.Min(available, height * 720 / 330);
+        ServerMapContent.Height = height;
         UpdateMapMarkerScale();
     }
 
@@ -36,6 +117,7 @@ public sealed partial class HomePage
         foreach (var child in ServerMapMarkers.Children)
             if (child is FrameworkElement marker && marker.RenderTransform is ScaleTransform scale)
                 scale.ScaleX = scale.ScaleY = inverse;
+        LayoutMapPills(1 / inverse);
     }
 
     private void ZoomServerMap(double multiplier, Point? anchor = null)

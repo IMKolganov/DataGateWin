@@ -44,9 +44,10 @@ public sealed class HomeMapContractTests
     }
 
     [Theory]
-    [InlineData("MapLegendServers", "DodgerBlue", "Home_Map_LegendServers")]
+    [InlineData("MapLegendOnline", "LimeGreen", "Common_Online")]
+    [InlineData("MapLegendOffline", "IndianRed", "Common_Offline")]
     [InlineData("MapLegendYou", "MediumOrchid", "Home_Map_LegendYou")]
-    [InlineData("MapLegendConnected", "YellowGreen", "Home_Map_LegendConnected")]
+    [InlineData("MapLegendConnected", "SeaGreen", "Home_Map_LegendConnected")]
     public void Legend_HasMatchingColor_SmallText_AndTranslations(string name, string color, string key)
     {
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";

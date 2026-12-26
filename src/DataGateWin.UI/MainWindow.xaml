@@ -41,8 +41,8 @@
             OpenPaneLength="224"
             CompactPaneLength="64"
             SelectionChanged="NavView_SelectionChanged"
-            PaneOpened="NavView_PaneStateChanged"
-            PaneClosed="NavView_PaneStateChanged">
+            PaneOpening="NavView_PaneOpening"
+            PaneClosing="NavView_PaneClosing">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="NavHome" Tag="home" IsSelected="True">
                     <NavigationViewItem.Icon>
@@ -99,49 +99,60 @@
                             <TextBlock x:Name="ReportRowText" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Grid x:Name="UserProfileGrid" Margin="4,4,4,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Border
-                            x:Name="UserAvatarBorder"
-                            Width="40"
-                            Height="40"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            CornerRadius="20">
-                            <Grid>
-                                <Ellipse Width="40" Height="40">
-                                    <Ellipse.Fill>
-                                        <ImageBrush x:Name="UserAvatarBrush" Stretch="UniformToFill" />
-                                    </Ellipse.Fill>
-                                </Ellipse>
+                    <!-- The whole account block opens the account window. -->
+                    <Button
+                        x:Name="UserProfileButton"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        Margin="0,4,0,0"
+                        Padding="4,6"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="UserProfile_OnClick">
+                        <Grid x:Name="UserProfileGrid">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border
+                                x:Name="UserAvatarBorder"
+                                Width="40"
+                                Height="40"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                CornerRadius="20">
+                                <Grid>
+                                    <Ellipse Width="40" Height="40">
+                                        <Ellipse.Fill>
+                                            <ImageBrush x:Name="UserAvatarBrush" Stretch="UniformToFill" />
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+                                    <TextBlock
+                                        x:Name="UserAvatarInitials"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontWeight="SemiBold" />
+                                </Grid>
+                            </Border>
+                            <StackPanel
+                                x:Name="UserIdentityPanel"
+                                Grid.Column="1"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                Spacing="2">
                                 <TextBlock
-                                    x:Name="UserAvatarInitials"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    FontWeight="SemiBold" />
-                            </Grid>
-                        </Border>
-                        <StackPanel
-                            x:Name="UserIdentityPanel"
-                            Grid.Column="1"
-                            Margin="12,0,0,0"
-                            VerticalAlignment="Center"
-                            Spacing="2">
-                            <TextBlock
-                                x:Name="UserDisplayName"
-                                FontWeight="SemiBold"
-                                TextTrimming="CharacterEllipsis" />
-                            <TextBlock
-                                x:Name="UserEmail"
-                                FontSize="12"
-                                Opacity="0.7"
-                                TextTrimming="CharacterEllipsis"
-                                Visibility="Collapsed" />
-                        </StackPanel>
-                    </Grid>
+                                    x:Name="UserDisplayName"
+                                    FontWeight="SemiBold"
+                                    TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    x:Name="UserEmail"
+                                    FontSize="12"
+                                    Opacity="0.7"
+                                    TextTrimming="CharacterEllipsis"
+                                    Visibility="Collapsed" />
+                            </StackPanel>
+                        </Grid>
+                    </Button>
                 </StackPanel>
             </NavigationView.PaneFooter>
             <Frame x:Name="NavFrame" />
