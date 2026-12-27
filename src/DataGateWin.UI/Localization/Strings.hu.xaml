@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">Eszközazonosító</x:String>
     <x:String x:Key="Account_Version">Alkalmazás verziója</x:String>
     <x:String x:Key="Account_CopyAll">Összes másolása</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Újévi téma</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Decemberben, januárban és februárban automatikusan bekapcsol</x:String>
+    <x:String x:Key="NewYear_OffTitle">Nincs ünnepi kedv?</x:String>
+    <x:String x:Key="NewYear_OffText">Se hó, se gömbdísz.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Maradjon kikapcsolva</x:String>
+    <x:String x:Key="NewYear_OffRestore">Jöjjön vissza az ünnep</x:String>
+    <x:String x:Key="Announcements_Title">Értesítések</x:String>
+    <x:String x:Key="Announcements_Empty">Még nincsenek értesítések.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Nem sikerült betölteni az értesítéseket.</x:String>
+    <x:String x:Key="Announcements_Retry">Újra</x:String>
 </ResourceDictionary>

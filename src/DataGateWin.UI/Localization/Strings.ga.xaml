@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID gléis</x:String>
     <x:String x:Key="Account_Version">Leagan na haipe</x:String>
     <x:String x:Key="Account_CopyAll">Cóipeáil gach rud</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Téama na hAthbhliana</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Cuirtear ar siúl go huathoibríoch é i mí na Nollag, Eanáir agus Feabhra</x:String>
+    <x:String x:Key="NewYear_OffTitle">Gan fonn ceiliúrtha?</x:String>
+    <x:String x:Key="NewYear_OffText">Gan sneachta, gan maisiúcháin.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Fág múchta é</x:String>
+    <x:String x:Key="NewYear_OffRestore">Tabhair ar ais an fhéile</x:String>
+    <x:String x:Key="Announcements_Title">Fógraí</x:String>
+    <x:String x:Key="Announcements_Empty">Níl aon fhógra ann fós.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Níorbh fhéidir na fógraí a lódáil.</x:String>
+    <x:String x:Key="Announcements_Retry">Bain triail eile as</x:String>
 </ResourceDictionary>

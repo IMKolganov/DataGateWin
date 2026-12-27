@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">裝置 ID</x:String>
     <x:String x:Key="Account_Version">應用程式版本</x:String>
     <x:String x:Key="Account_CopyAll">全部複製</x:String>
+    <x:String x:Key="Settings_NewYearTheme">新年主題</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">在 12 月、1 月和 2 月自動開啟</x:String>
+    <x:String x:Key="NewYear_OffTitle">沒心情過節？</x:String>
+    <x:String x:Key="NewYear_OffText">沒有雪花，也沒有彩球。</x:String>
+    <x:String x:Key="NewYear_OffKeep">保持關閉</x:String>
+    <x:String x:Key="NewYear_OffRestore">找回節日氣氛</x:String>
+    <x:String x:Key="Announcements_Title">通知</x:String>
+    <x:String x:Key="Announcements_Empty">目前沒有通知。</x:String>
+    <x:String x:Key="Announcements_LoadFailed">無法載入通知。</x:String>
+    <x:String x:Key="Announcements_Retry">重試</x:String>
 </ResourceDictionary>

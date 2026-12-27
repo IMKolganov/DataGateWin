@@ -16,6 +16,27 @@ public sealed partial class LoginWindow : Window
     private readonly LoginViewModel _vm;
     private bool _suppressLanguageCombo;
 
+    private void ApplyNewYearDecor()
+    {
+        NewYearSnow.Attach(LoginRoot, this);
+        if (!NewYearTheme.IsActive)
+            return;
+
+        // Hang from the top edge, left of the report button.
+        var baubles = new Viewbox { Width = 76, Child = NewYearDecor.Baubles(), IsHitTestVisible = false };
+        baubles.HorizontalAlignment = HorizontalAlignment.Right;
+        baubles.VerticalAlignment = VerticalAlignment.Top;
+        baubles.Margin = new Thickness(0, -28, 0, -40);
+        Grid.SetColumn(baubles, 1);
+        LoginHeader.Children.Add(baubles);
+
+        UiThemeBrushes.ApplyNeutralBackground(LoginRoot);
+        NewYearTheme.PaintPrimaryButton(SignInButton);
+        NewYearTheme.PaintPrimaryButton(TotpVerifyButton);
+        NewYearDecor.AttachHat(SignInButton);
+        NewYearDecor.AttachHat(TotpVerifyButton);
+    }
+
     public LoginWindow(AuthStateStore authState)
     {
         InitializeComponent();
@@ -24,6 +45,7 @@ public sealed partial class LoginWindow : Window
         AppIcon.TryAssignBrandMark(LoginBrandMark, decodePixelWidth: 56);
         WinUiLanguageService.ApplyFlowDirection(Content as FrameworkElement);
         WindowChrome.ApplyDefault(this, width: 520, height: 620);
+        ApplyNewYearDecor();
         _authState = authState ?? throw new ArgumentNullException(nameof(authState));
 
         var googleSettings = App.AppConfiguration.GetSection("GoogleAuth").Get<GoogleAuthSettings>()

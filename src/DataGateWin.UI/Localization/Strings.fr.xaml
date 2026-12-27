@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID de l’appareil</x:String>
     <x:String x:Key="Account_Version">Version de l’application</x:String>
     <x:String x:Key="Account_CopyAll">Tout copier</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Thème du Nouvel An</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">S’active automatiquement en décembre, janvier et février</x:String>
+    <x:String x:Key="NewYear_OffTitle">Pas d’humeur à fêter ?</x:String>
+    <x:String x:Key="NewYear_OffText">Ni neige ni boules.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Laisser désactivé</x:String>
+    <x:String x:Key="NewYear_OffRestore">Retrouver la fête</x:String>
+    <x:String x:Key="Announcements_Title">Notifications</x:String>
+    <x:String x:Key="Announcements_Empty">Aucune notification pour le moment.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Impossible de charger les notifications.</x:String>
+    <x:String x:Key="Announcements_Retry">Réessayer</x:String>
 </ResourceDictionary>

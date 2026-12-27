@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">Enhets-ID</x:String>
     <x:String x:Key="Account_Version">Appversion</x:String>
     <x:String x:Key="Account_CopyAll">Kopiera allt</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Nyårstema</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Aktiveras automatiskt i december, januari och februari</x:String>
+    <x:String x:Key="NewYear_OffTitle">Inte på feststämning?</x:String>
+    <x:String x:Key="NewYear_OffText">Ingen snö, inga kulor.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Låt det vara av</x:String>
+    <x:String x:Key="NewYear_OffRestore">Ta tillbaka festen</x:String>
+    <x:String x:Key="Announcements_Title">Aviseringar</x:String>
+    <x:String x:Key="Announcements_Empty">Inga aviseringar än.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Det gick inte att läsa in aviseringarna.</x:String>
+    <x:String x:Key="Announcements_Retry">Försök igen</x:String>
 </ResourceDictionary>

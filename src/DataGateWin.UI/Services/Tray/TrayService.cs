@@ -191,6 +191,24 @@ public sealed class TrayService : IDisposable
 
     public void Dispose() => Unregister();
 
+    /// <summary>Reload the icon after the holiday look was switched.</summary>
+    public void RefreshIcon()
+    {
+        var path = DataGateWin.Services.Ui.AppIcon.ResolveIconPath();
+        if (!_isRegistered || path is null)
+            return;
+
+        var icon = LoadImage(IntPtr.Zero, path, 1, 0, 0, 0x00000010);
+        if (icon == IntPtr.Zero)
+            return;
+
+        var previous = _hIcon;
+        _hIcon = icon;
+        _nid = CreateNotifyData();
+        Shell_NotifyIcon(1 /* NIM_MODIFY */, ref _nid);
+        DestroyIconSafe(ref previous);
+    }
+
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         var window = _mainWindow;

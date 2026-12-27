@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID perangkat</x:String>
     <x:String x:Key="Account_Version">Versi aplikasi</x:String>
     <x:String x:Key="Account_CopyAll">Salin semua</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Tema Tahun Baru</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Aktif otomatis pada Desember, Januari, dan Februari</x:String>
+    <x:String x:Key="NewYear_OffTitle">Sedang tidak ingin merayakan?</x:String>
+    <x:String x:Key="NewYear_OffText">Tanpa salju, tanpa bola hias.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Biarkan mati</x:String>
+    <x:String x:Key="NewYear_OffRestore">Kembalikan suasana pesta</x:String>
+    <x:String x:Key="Announcements_Title">Notifikasi</x:String>
+    <x:String x:Key="Announcements_Empty">Belum ada notifikasi.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Notifikasi tidak dapat dimuat.</x:String>
+    <x:String x:Key="Announcements_Retry">Coba lagi</x:String>
 </ResourceDictionary>

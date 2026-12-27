@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID zařízení</x:String>
     <x:String x:Key="Account_Version">Verze aplikace</x:String>
     <x:String x:Key="Account_CopyAll">Kopírovat vše</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Novoroční motiv</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Zapíná se automaticky v prosinci, lednu a únoru</x:String>
+    <x:String x:Key="NewYear_OffTitle">Bez svátků?</x:String>
+    <x:String x:Key="NewYear_OffText">Žádný sníh, žádné baňky.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Nechat vypnuté</x:String>
+    <x:String x:Key="NewYear_OffRestore">Vrátit svátky</x:String>
+    <x:String x:Key="Announcements_Title">Oznámení</x:String>
+    <x:String x:Key="Announcements_Empty">Zatím žádná oznámení.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Oznámení se nepodařilo načíst.</x:String>
+    <x:String x:Key="Announcements_Retry">Zkusit znovu</x:String>
 </ResourceDictionary>

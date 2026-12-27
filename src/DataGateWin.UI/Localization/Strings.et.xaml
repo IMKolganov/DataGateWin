@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">Seadme ID</x:String>
     <x:String x:Key="Account_Version">Rakenduse versioon</x:String>
     <x:String x:Key="Account_CopyAll">Kopeeri kõik</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Uusaastateema</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Lülitub automaatselt sisse detsembris, jaanuaris ja veebruaris</x:String>
+    <x:String x:Key="NewYear_OffTitle">Pole pidutuju?</x:String>
+    <x:String x:Key="NewYear_OffText">Ei lund ega kuuseehteid.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Jäta välja</x:String>
+    <x:String x:Key="NewYear_OffRestore">Too pidu tagasi</x:String>
+    <x:String x:Key="Announcements_Title">Teated</x:String>
+    <x:String x:Key="Announcements_Empty">Teateid veel pole.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Teadete laadimine ebaõnnestus.</x:String>
+    <x:String x:Key="Announcements_Retry">Proovi uuesti</x:String>
 </ResourceDictionary>

@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID ng device</x:String>
     <x:String x:Key="Account_Version">Bersyon ng app</x:String>
     <x:String x:Key="Account_CopyAll">Kopyahin lahat</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Temang Bagong Taon</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Awtomatikong bumubukas tuwing Disyembre, Enero at Pebrero</x:String>
+    <x:String x:Key="NewYear_OffTitle">Walang gana magdiwang?</x:String>
+    <x:String x:Key="NewYear_OffText">Walang niyebe, walang palamuti.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Hayaang naka-off</x:String>
+    <x:String x:Key="NewYear_OffRestore">Ibalik ang saya</x:String>
+    <x:String x:Key="Announcements_Title">Mga notification</x:String>
+    <x:String x:Key="Announcements_Empty">Wala pang notification.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Hindi ma-load ang mga notification.</x:String>
+    <x:String x:Key="Announcements_Retry">Subukang muli</x:String>
 </ResourceDictionary>

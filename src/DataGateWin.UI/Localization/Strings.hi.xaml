@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">डिवाइस ID</x:String>
     <x:String x:Key="Account_Version">ऐप का संस्करण</x:String>
     <x:String x:Key="Account_CopyAll">सब कॉपी करें</x:String>
+    <x:String x:Key="Settings_NewYearTheme">नए साल की थीम</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">दिसंबर, जनवरी और फ़रवरी में अपने-आप चालू होती है</x:String>
+    <x:String x:Key="NewYear_OffTitle">जश्न का मन नहीं?</x:String>
+    <x:String x:Key="NewYear_OffText">न बर्फ़, न सजावटी गेंदें।</x:String>
+    <x:String x:Key="NewYear_OffKeep">बंद ही रहने दें</x:String>
+    <x:String x:Key="NewYear_OffRestore">त्योहार वापस लाएँ</x:String>
+    <x:String x:Key="Announcements_Title">सूचनाएं</x:String>
+    <x:String x:Key="Announcements_Empty">अभी कोई सूचना नहीं है।</x:String>
+    <x:String x:Key="Announcements_LoadFailed">सूचनाएं लोड नहीं हो सकीं।</x:String>
+    <x:String x:Key="Announcements_Retry">फिर कोशिश करें</x:String>
 </ResourceDictionary>

@@ -437,4 +437,14 @@
     <x:String x:Key="Account_DeviceId">ID устройства</x:String>
     <x:String x:Key="Account_Version">Версия приложения</x:String>
     <x:String x:Key="Account_CopyAll">Копировать всё</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Новогодняя тема</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Включается сама в декабре, январе и феврале</x:String>
+    <x:String x:Key="NewYear_OffTitle">Без праздника?</x:String>
+    <x:String x:Key="NewYear_OffText">Ни снега, ни шаров.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Пусть так</x:String>
+    <x:String x:Key="NewYear_OffRestore">Вернуть праздник</x:String>
+    <x:String x:Key="Announcements_Title">Уведомления</x:String>
+    <x:String x:Key="Announcements_Empty">Уведомлений пока нет.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Не удалось загрузить уведомления.</x:String>
+    <x:String x:Key="Announcements_Retry">Повторить</x:String>
 </ResourceDictionary>

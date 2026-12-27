@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">معرّف الجهاز</x:String>
     <x:String x:Key="Account_Version">إصدار التطبيق</x:String>
     <x:String x:Key="Account_CopyAll">نسخ الكل</x:String>
+    <x:String x:Key="Settings_NewYearTheme">سمة رأس السنة</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">تُفعَّل تلقائيًا في ديسمبر ويناير وفبراير</x:String>
+    <x:String x:Key="NewYear_OffTitle">لا مزاج للاحتفال؟</x:String>
+    <x:String x:Key="NewYear_OffText">لا ثلج ولا كرات زينة.</x:String>
+    <x:String x:Key="NewYear_OffKeep">اتركها متوقفة</x:String>
+    <x:String x:Key="NewYear_OffRestore">أعِد أجواء العيد</x:String>
+    <x:String x:Key="Announcements_Title">الإشعارات</x:String>
+    <x:String x:Key="Announcements_Empty">لا توجد إشعارات بعد.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">تعذّر تحميل الإشعارات.</x:String>
+    <x:String x:Key="Announcements_Retry">إعادة المحاولة</x:String>
 </ResourceDictionary>

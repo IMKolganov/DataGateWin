@@ -452,4 +452,14 @@
     <x:String x:Key="Account_DeviceId">Device ID</x:String>
     <x:String x:Key="Account_Version">App version</x:String>
     <x:String x:Key="Account_CopyAll">Copy all</x:String>
+    <x:String x:Key="Settings_NewYearTheme">New Year theme</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Turns on automatically in December, January and February</x:String>
+    <x:String x:Key="NewYear_OffTitle">Not in a festive mood?</x:String>
+    <x:String x:Key="NewYear_OffText">No snow, no baubles.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Keep it off</x:String>
+    <x:String x:Key="NewYear_OffRestore">Bring back the holiday</x:String>
+    <x:String x:Key="Announcements_Title">Notifications</x:String>
+    <x:String x:Key="Announcements_Empty">No notifications yet.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Could not load notifications.</x:String>
+    <x:String x:Key="Announcements_Retry">Retry</x:String>
 </ResourceDictionary>

@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID dispozitiv</x:String>
     <x:String x:Key="Account_Version">Versiunea aplicației</x:String>
     <x:String x:Key="Account_CopyAll">Copiază tot</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Temă de Anul Nou</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Se activează automat în decembrie, ianuarie și februarie</x:String>
+    <x:String x:Key="NewYear_OffTitle">Fără chef de sărbătoare?</x:String>
+    <x:String x:Key="NewYear_OffText">Fără zăpadă, fără globuri.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Lasă oprit</x:String>
+    <x:String x:Key="NewYear_OffRestore">Adu sărbătoarea înapoi</x:String>
+    <x:String x:Key="Announcements_Title">Notificări</x:String>
+    <x:String x:Key="Announcements_Empty">Încă nu există notificări.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Notificările nu au putut fi încărcate.</x:String>
+    <x:String x:Key="Announcements_Retry">Reîncearcă</x:String>
 </ResourceDictionary>

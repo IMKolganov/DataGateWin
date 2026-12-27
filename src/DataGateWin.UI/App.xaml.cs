@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Security.Principal;
+using DataGateWin.Services.Announcements;
 using DataGateWin.Services.Ui;
 using DataGateWin.Configuration;
 using DataGateWin.CrashReporting;
@@ -24,6 +25,7 @@ public partial class App : Application
     public static AuthApiClient AuthApi { get; private set; } = null!;
     public static AuthSession Session { get; private set; } = null!;
     public static HttpClient AuthedApiHttp { get; private set; } = null!;
+    public static AnnouncementsCenter Announcements { get; private set; } = null!;
     public static GoogleAuthService GoogleAuth { get; private set; } = null!;
     public static AppSettings Settings { get; private set; } = new();
     public static DispatcherQueue? UiDispatcher { get; private set; }
@@ -140,6 +142,7 @@ public partial class App : Application
                 $"[app] ===== DataGateWin started pid={Environment.ProcessId} =====");
             WinUiLanguageService.ApplyFromSettings();
             NormalizeThemeSetting();
+            NewYearTheme.Changed += OnNewYearThemeChanged;
 
             File.AppendAllText(boot, "RunStartupAsync begin\n");
             _ = RunStartupAsync();
@@ -385,6 +388,15 @@ public partial class App : Application
                 Timeout = TimeSpan.FromMinutes(2)
             };
 
+            Announcements = new AnnouncementsCenter(
+                new AnnouncementsApiClient(AuthedApiHttp),
+                Settings.AnnouncementsLastSeenId,
+                id =>
+                {
+                    Settings.AnnouncementsLastSeenId = id;
+                    AppSettingsStore.SaveSafe(Settings);
+                });
+
             GoogleAuth = new GoogleAuthService(new HttpClient(new ClientIdentityHandler(new HttpClientHandler()))
             {
                 Timeout = TimeSpan.FromMinutes(2)
@@ -465,6 +477,15 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Re-apply colors and icons after the holiday look was switched.</summary>
+    private void OnNewYearThemeChanged()
+    {
+        ApplyElementTheme();
+        if (CurrentMainWindow is { } window)
+            AppIcon.ApplyToWindow(window);
+        _tray?.RefreshIcon();
+    }
+
     public void ShowLogin(AuthStateStore authState)
     {
         _suppressExitOnWindowClose = true;
@@ -473,6 +494,10 @@ public partial class App : Application
             var previous = CurrentMainWindow;
             try { _tray?.Unregister(); } catch (Exception ex) { CrashReporter.ReportNonFatal(ex, "App.ShowLogin.TrayUnregister"); }
             _tray = null;
+
+            // Signed out, also by a session that expired before this start:
+            // one account's announcement marks must never reach another.
+            Announcements.Reset();
 
             var login = new LoginWindow(authState);
             CurrentMainWindow = login;

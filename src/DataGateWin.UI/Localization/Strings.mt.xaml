@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID tal-apparat</x:String>
     <x:String x:Key="Account_Version">Verżjoni tal-app</x:String>
     <x:String x:Key="Account_CopyAll">Ikkopja kollox</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Tema tas-Sena l-Ġdida</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Tinxtegħel awtomatikament f’Diċembru, Jannar u Frar</x:String>
+    <x:String x:Key="NewYear_OffTitle">M’intix f’burdata ta’ festa?</x:String>
+    <x:String x:Key="NewYear_OffText">La borra u lanqas blalen.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Ħallih mitfi</x:String>
+    <x:String x:Key="NewYear_OffRestore">Ġib lura l-festa</x:String>
+    <x:String x:Key="Announcements_Title">Notifiki</x:String>
+    <x:String x:Key="Announcements_Empty">Għad m'hemmx notifiki.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">In-notifiki ma setgħux jitgħabbew.</x:String>
+    <x:String x:Key="Announcements_Retry">Erġa' pprova</x:String>
 </ResourceDictionary>

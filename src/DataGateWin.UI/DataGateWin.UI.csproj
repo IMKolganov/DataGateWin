@@ -8,8 +8,8 @@
     <Product>DataGate</Product>
     <AssemblyTitle>DataGate</AssemblyTitle>
     <Description>DataGate</Description>
-    <AssemblyVersion>1.0.27</AssemblyVersion>
-    <FileVersion>1.0.27</FileVersion>
+    <AssemblyVersion>1.0.28</AssemblyVersion>
+    <FileVersion>1.0.28</FileVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\favicon.ico</ApplicationIcon>
     <Platforms>x64</Platforms>

@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">Apparaat-ID</x:String>
     <x:String x:Key="Account_Version">App-versie</x:String>
     <x:String x:Key="Account_CopyAll">Alles kopiëren</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Nieuwjaarsthema</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Wordt automatisch ingeschakeld in december, januari en februari</x:String>
+    <x:String x:Key="NewYear_OffTitle">Geen feeststemming?</x:String>
+    <x:String x:Key="NewYear_OffText">Geen sneeuw, geen ballen.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Uit laten</x:String>
+    <x:String x:Key="NewYear_OffRestore">Feest terughalen</x:String>
+    <x:String x:Key="Announcements_Title">Meldingen</x:String>
+    <x:String x:Key="Announcements_Empty">Nog geen meldingen.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Meldingen konden niet worden geladen.</x:String>
+    <x:String x:Key="Announcements_Retry">Opnieuw proberen</x:String>
 </ResourceDictionary>

@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">デバイス ID</x:String>
     <x:String x:Key="Account_Version">アプリのバージョン</x:String>
     <x:String x:Key="Account_CopyAll">すべてコピー</x:String>
+    <x:String x:Key="Settings_NewYearTheme">お正月テーマ</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">12月・1月・2月に自動でオンになります</x:String>
+    <x:String x:Key="NewYear_OffTitle">お祝い気分じゃない？</x:String>
+    <x:String x:Key="NewYear_OffText">雪も飾り玉もなし。</x:String>
+    <x:String x:Key="NewYear_OffKeep">このままにする</x:String>
+    <x:String x:Key="NewYear_OffRestore">お祝いを戻す</x:String>
+    <x:String x:Key="Announcements_Title">お知らせ</x:String>
+    <x:String x:Key="Announcements_Empty">お知らせはまだありません。</x:String>
+    <x:String x:Key="Announcements_LoadFailed">お知らせを読み込めませんでした。</x:String>
+    <x:String x:Key="Announcements_Retry">再試行</x:String>
 </ResourceDictionary>
