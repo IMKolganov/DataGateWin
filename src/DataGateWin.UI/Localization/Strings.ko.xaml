@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">기기 ID</x:String>
     <x:String x:Key="Account_Version">앱 버전</x:String>
     <x:String x:Key="Account_CopyAll">모두 복사</x:String>
+    <x:String x:Key="Settings_NewYearTheme">새해 테마</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">12월, 1월, 2월에 자동으로 켜집니다</x:String>
+    <x:String x:Key="NewYear_OffTitle">축제 기분이 아닌가요?</x:String>
+    <x:String x:Key="NewYear_OffText">눈도 장식 방울도 없어요.</x:String>
+    <x:String x:Key="NewYear_OffKeep">끈 상태 유지</x:String>
+    <x:String x:Key="NewYear_OffRestore">축제 되돌리기</x:String>
+    <x:String x:Key="Announcements_Title">알림</x:String>
+    <x:String x:Key="Announcements_Empty">아직 알림이 없습니다.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">알림을 불러오지 못했습니다.</x:String>
+    <x:String x:Key="Announcements_Retry">다시 시도</x:String>
 </ResourceDictionary>

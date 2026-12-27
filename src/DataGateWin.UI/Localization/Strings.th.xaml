@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID อุปกรณ์</x:String>
     <x:String x:Key="Account_Version">เวอร์ชันแอป</x:String>
     <x:String x:Key="Account_CopyAll">คัดลอกทั้งหมด</x:String>
+    <x:String x:Key="Settings_NewYearTheme">ธีมปีใหม่</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">เปิดอัตโนมัติในเดือนธันวาคม มกราคม และกุมภาพันธ์</x:String>
+    <x:String x:Key="NewYear_OffTitle">ไม่มีอารมณ์ฉลองหรือ</x:String>
+    <x:String x:Key="NewYear_OffText">ไม่มีหิมะ ไม่มีลูกบอลประดับ</x:String>
+    <x:String x:Key="NewYear_OffKeep">ปิดไว้แบบนี้</x:String>
+    <x:String x:Key="NewYear_OffRestore">เอาเทศกาลกลับมา</x:String>
+    <x:String x:Key="Announcements_Title">การแจ้งเตือน</x:String>
+    <x:String x:Key="Announcements_Empty">ยังไม่มีการแจ้งเตือน</x:String>
+    <x:String x:Key="Announcements_LoadFailed">โหลดการแจ้งเตือนไม่สำเร็จ</x:String>
+    <x:String x:Key="Announcements_Retry">ลองอีกครั้ง</x:String>
 </ResourceDictionary>

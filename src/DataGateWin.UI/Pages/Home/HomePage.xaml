@@ -34,6 +34,7 @@
                 Background="Transparent"
                 HorizontalAlignment="Stretch"
                 CornerRadius="{StaticResource CardCornerRadius}">
+                <Grid>
                 <StackPanel Spacing="24" HorizontalAlignment="Stretch">
 
                     <StackPanel Spacing="6" HorizontalAlignment="Center">
@@ -252,6 +253,9 @@
                     </Border>
 
                 </StackPanel>
+                <!-- Announcements bell and holiday decorations, filled in code. -->
+                    <Grid x:Name="HeroOverlay" VerticalAlignment="Top" />
+                </Grid>
             </Border>
 
             <Expander

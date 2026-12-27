@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID пристрою</x:String>
     <x:String x:Key="Account_Version">Версія застосунку</x:String>
     <x:String x:Key="Account_CopyAll">Копіювати все</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Новорічна тема</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Вмикається сама в грудні, січні та лютому</x:String>
+    <x:String x:Key="NewYear_OffTitle">Без свята?</x:String>
+    <x:String x:Key="NewYear_OffText">Ні снігу, ні куль.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Нехай так</x:String>
+    <x:String x:Key="NewYear_OffRestore">Повернути свято</x:String>
+    <x:String x:Key="Announcements_Title">Сповіщення</x:String>
+    <x:String x:Key="Announcements_Empty">Сповіщень поки немає.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Не вдалося завантажити сповіщення.</x:String>
+    <x:String x:Key="Announcements_Retry">Повторити</x:String>
 </ResourceDictionary>

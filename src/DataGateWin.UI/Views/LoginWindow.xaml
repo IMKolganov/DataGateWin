@@ -7,6 +7,7 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
+    <Grid x:Name="LoginRoot">
     <Grid Padding="28" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -15,7 +16,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid ColumnSpacing="12">
+        <Grid x:Name="LoginHeader" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -156,5 +157,6 @@
                 TextAlignment="Center"
                 TextWrapping="Wrap" />
         </StackPanel>
+    </Grid>
     </Grid>
 </Window>

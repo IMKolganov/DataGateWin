@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID naprave</x:String>
     <x:String x:Key="Account_Version">Različica aplikacije</x:String>
     <x:String x:Key="Account_CopyAll">Kopiraj vse</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Novoletna tema</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Samodejno se vklopi decembra, januarja in februarja</x:String>
+    <x:String x:Key="NewYear_OffTitle">Brez praznikov?</x:String>
+    <x:String x:Key="NewYear_OffText">Ne snega ne bučk.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Pusti izklopljeno</x:String>
+    <x:String x:Key="NewYear_OffRestore">Vrni praznike</x:String>
+    <x:String x:Key="Announcements_Title">Obvestila</x:String>
+    <x:String x:Key="Announcements_Empty">Obvestil še ni.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Obvestil ni bilo mogoče naložiti.</x:String>
+    <x:String x:Key="Announcements_Retry">Poskusi znova</x:String>
 </ResourceDictionary>

@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">Αναγνωριστικό συσκευής</x:String>
     <x:String x:Key="Account_Version">Έκδοση εφαρμογής</x:String>
     <x:String x:Key="Account_CopyAll">Αντιγραφή όλων</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Πρωτοχρονιάτικο θέμα</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Ενεργοποιείται αυτόματα τον Δεκέμβριο, τον Ιανουάριο και τον Φεβρουάριο</x:String>
+    <x:String x:Key="NewYear_OffTitle">Χωρίς γιορτή;</x:String>
+    <x:String x:Key="NewYear_OffText">Ούτε χιόνι ούτε μπάλες.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Ας μείνει κλειστό</x:String>
+    <x:String x:Key="NewYear_OffRestore">Φέρε πίσω τη γιορτή</x:String>
+    <x:String x:Key="Announcements_Title">Ειδοποιήσεις</x:String>
+    <x:String x:Key="Announcements_Empty">Δεν υπάρχουν ακόμη ειδοποιήσεις.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Δεν ήταν δυνατή η φόρτωση των ειδοποιήσεων.</x:String>
+    <x:String x:Key="Announcements_Retry">Επανάληψη</x:String>
 </ResourceDictionary>

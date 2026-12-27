@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">Laitetunnus</x:String>
     <x:String x:Key="Account_Version">Sovelluksen versio</x:String>
     <x:String x:Key="Account_CopyAll">Kopioi kaikki</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Uudenvuoden teema</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Käyttöön automaattisesti joulu-, tammi- ja helmikuussa</x:String>
+    <x:String x:Key="NewYear_OffTitle">Ei juhlatuulella?</x:String>
+    <x:String x:Key="NewYear_OffText">Ei lunta, ei joulupalloja.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Pidä pois päältä</x:String>
+    <x:String x:Key="NewYear_OffRestore">Palauta juhla</x:String>
+    <x:String x:Key="Announcements_Title">Ilmoitukset</x:String>
+    <x:String x:Key="Announcements_Empty">Ei vielä ilmoituksia.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Ilmoitusten lataaminen epäonnistui.</x:String>
+    <x:String x:Key="Announcements_Retry">Yritä uudelleen</x:String>
 </ResourceDictionary>

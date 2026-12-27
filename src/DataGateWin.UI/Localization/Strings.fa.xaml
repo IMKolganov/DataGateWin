@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">شناسه دستگاه</x:String>
     <x:String x:Key="Account_Version">نسخه برنامه</x:String>
     <x:String x:Key="Account_CopyAll">کپی همه</x:String>
+    <x:String x:Key="Settings_NewYearTheme">پوستهٔ سال نو</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">در دسامبر، ژانویه و فوریه خودکار فعال می‌شود</x:String>
+    <x:String x:Key="NewYear_OffTitle">حال‌وهوای جشن ندارید؟</x:String>
+    <x:String x:Key="NewYear_OffText">نه برف، نه گوی تزیینی.</x:String>
+    <x:String x:Key="NewYear_OffKeep">خاموش بماند</x:String>
+    <x:String x:Key="NewYear_OffRestore">جشن را برگردان</x:String>
+    <x:String x:Key="Announcements_Title">اعلان‌ها</x:String>
+    <x:String x:Key="Announcements_Empty">هنوز اعلانی نیست.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">بارگیری اعلان‌ها ممکن نشد.</x:String>
+    <x:String x:Key="Announcements_Retry">تلاش دوباره</x:String>
 </ResourceDictionary>

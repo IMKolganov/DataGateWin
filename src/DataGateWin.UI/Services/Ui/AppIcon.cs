@@ -43,6 +43,8 @@ internal static class AppIcon
         var baseDir = AppContext.BaseDirectory;
         foreach (var relative in new[]
                  {
+                     // Missing entries fall through, so the holiday file is optional.
+                     NewYearTheme.IsActive ? Path.Combine("Images", "favicon-newyear.ico") : "",
                      Path.Combine("Images", "favicon.ico"),
                      Path.Combine("Assets", "favicon.ico"),
                      Path.Combine("Assets", "AppIcon.ico"),
@@ -62,6 +64,8 @@ internal static class AppIcon
         var baseDir = AppContext.BaseDirectory;
         foreach (var relative in new[]
                  {
+                     // Missing entries fall through, so the holiday file is optional.
+                     NewYearTheme.IsActive ? Path.Combine("Images", "favicon-newyear.png") : "",
                      Path.Combine("Images", "favicon.png"),
                      Path.Combine("Assets", "favicon.png"),
                  })

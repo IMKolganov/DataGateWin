@@ -47,6 +47,10 @@ public sealed partial class MainWindow : Window
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         WindowChrome.ApplyDefault(this, width: 980, height: 620, minWidth: 900, minHeight: 560);
 
+        NewYearSnow.Attach(ShellRoot, this);
+        NewYearTheme.Changed += OnNewYearThemeChanged;
+        Activated += OnActivated;
+
         _authState = authState;
         _authedApiHttp = authedApiHttp;
         _homeController.PromptOpenVpnAuthAsync = PromptOpenVpnAuthOnUiAsync;
@@ -61,6 +65,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             WinUiLanguageService.LanguageChanged -= OnLanguageChanged;
+            NewYearTheme.Changed -= OnNewYearThemeChanged;
             _torrentClientMonitor.Dispose();
             _homeController.Dispose();
         };
@@ -83,6 +88,15 @@ public sealed partial class MainWindow : Window
             WinUiLanguageService.ApplyFlowDirection(Content as FrameworkElement);
             RefreshVisiblePageLanguage();
         });
+
+    private void OnNewYearThemeChanged()
+        => AppIcon.TryAssignBrandMark(TitleBarBrandMark, decodePixelWidth: 40);
+
+    private void OnActivated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState != WindowActivationState.Deactivated && NavFrame.Content == _homePage)
+            _homePage?.RefreshAnnouncements();
+    }
 
     private void RefreshVisiblePageLanguage()
     {

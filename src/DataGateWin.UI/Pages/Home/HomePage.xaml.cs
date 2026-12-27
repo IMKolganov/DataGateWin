@@ -69,6 +69,7 @@ public sealed partial class HomePage : Page
         catch (Exception ex) { CrashReporter.ReportNonFatal(ex, "HomePage.TrafficChartInit"); }
         ApplyLocalizedChrome();
         ApplyTrafficColors();
+        InitializeHeroExtras();
     }
 
     private void ApplyLocalizedChrome()
@@ -84,6 +85,7 @@ public sealed partial class HomePage : Page
         ConnectButtonText.Text = Loc.T("Home_Connect");
         DisconnectButtonText.Text = Loc.T("Home_Disconnect");
         TrafficTitle.Text = Loc.T("Home_Traffic_Title");
+        _bell?.ApplyLanguage();
         DetailsHeaderText.Text = Loc.T("Home_Details");
         StatusHeadline.Text = Loc.T("Home_Status_Idle");
         Traffic.ApplyChrome();
@@ -105,6 +107,8 @@ public sealed partial class HomePage : Page
         UiThemeBrushes.ApplyMissingCardChrome(this);
         ApplyHomeCardTheme();
         ApplyTrafficColors();
+        ApplyNewYear();
+        RefreshAnnouncements();
         if (!_languageHookAttached)
         {
             WinUiLanguageService.LanguageChanged += OnUiLanguageChanged;

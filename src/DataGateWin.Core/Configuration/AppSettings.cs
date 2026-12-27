@@ -34,4 +34,10 @@ public sealed class AppSettings
 
     /// <summary>How many days of log files to keep (today counts as day 1).</summary>
     public int LogRetentionDays { get; set; } = 3;
+
+    /// <summary>Holiday look in December, January and February; on unless the user turns it off.</summary>
+    public bool NewYearThemeEnabled { get; set; } = true;
+
+    /// <summary>Newest announcement the user has opened on this PC.</summary>
+    public int AnnouncementsLastSeenId { get; set; }
 }

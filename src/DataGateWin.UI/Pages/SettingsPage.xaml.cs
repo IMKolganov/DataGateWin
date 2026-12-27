@@ -32,6 +32,10 @@ public sealed class SettingsPage : Page
     private TextBlock _appearanceHeader = null!;
     private TextBlock _appearanceHint = null!;
     private ToggleSwitch _themeToggle = null!;
+    private ToggleSwitch _newYearToggle = null!;
+    private TextBlock _newYearHint = null!;
+    private Canvas? _logoutHat;
+    private bool _suppressNewYearToggle;
     private TextBlock _ipListsHeader = null!;
     private TextBlock _ipListsHint = null!;
     private ToggleSwitch _ipListsMainToggle = null!;
@@ -111,6 +115,12 @@ public sealed class SettingsPage : Page
         _appearanceHeader.Text = Loc.T("Settings_Appearance");
         _appearanceHint.Text = Loc.T("Settings_AppearanceHint");
         _themeToggle.Header = Loc.T("Settings_DarkMode");
+        _newYearToggle.Header = Loc.T("Settings_NewYearTheme");
+        _newYearHint.Text = Loc.T("Settings_NewYearThemeHint");
+        _suppressNewYearToggle = true;
+        _newYearToggle.IsOn = App.Settings.NewYearThemeEnabled;
+        _suppressNewYearToggle = false;
+        ApplyLogoutHat();
         _ipListsHeader.Text = Loc.T("Settings_IpLists");
         _ipListsHint.Text = Loc.T("Settings_IpLists_Subtitle");
         _ipListsMainToggle.Header = Loc.T("Settings_IpLists_Enable");
@@ -440,6 +450,55 @@ public sealed class SettingsPage : Page
         });
     }
 
+    private void ApplyLogoutHat()
+    {
+        if (_logoutHat is not null)
+            _logoutHat.Visibility = NewYearTheme.IsActive ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void NewYearToggle_OnToggled(object sender, RoutedEventArgs e)
+    {
+        if (_suppressNewYearToggle)
+            return;
+
+        try
+        {
+            var enabled = _newYearToggle.IsOn;
+            NewYearTheme.SetEnabled(enabled);
+            ApplyLogoutHat();
+            // Out of season nothing disappears, so there is nothing to grumble about.
+            if (!enabled && NewYearSeason.IsSeason(DateTime.Now.Month))
+                await ShowNewYearGrumpAsync();
+        }
+        catch (Exception ex)
+        {
+            CrashReporter.ReportNonFatal(ex, "SettingsPage.NewYearToggle");
+        }
+    }
+
+    private async Task ShowNewYearGrumpAsync()
+    {
+        var content = new StackPanel { Spacing = 12 };
+        content.Children.Add(NewYearDecor.Grump());
+        content.Children.Add(new TextBlock
+        {
+            Text = Loc.T("NewYear_OffText"),
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
+            Title = Loc.T("NewYear_OffTitle"),
+            Content = content,
+            PrimaryButtonText = Loc.T("NewYear_OffRestore"),
+            CloseButtonText = Loc.T("NewYear_OffKeep"),
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            _newYearToggle.IsOn = true;
+    }
+
     private void ThemeToggle_OnToggled(object sender, RoutedEventArgs e)
     {
         if (_suppressThemeToggle)
@@ -490,6 +549,10 @@ public sealed class SettingsPage : Page
         _appearanceHint = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
         _themeToggle = new ToggleSwitch();
         _themeToggle.Toggled += ThemeToggle_OnToggled;
+
+        _newYearToggle = new ToggleSwitch();
+        _newYearToggle.Toggled += NewYearToggle_OnToggled;
+        _newYearHint = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
 
         _ipListsHeader = new TextBlock { FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         _ipListsHint = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
@@ -567,7 +630,9 @@ public sealed class SettingsPage : Page
         root.Children.Add(Card(
             Row("\uF2F6", _appearanceHeader, 18),
             _appearanceHint,
-            _themeToggle));
+            _themeToggle,
+            _newYearToggle,
+            _newYearHint));
         root.Children.Add(Card(
             Row("\uF45B", _ipListsHeader, 18),
             _ipListsHint,
@@ -594,6 +659,8 @@ public sealed class SettingsPage : Page
 
         var layout = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch };
         layout.Children.Add(root);
+        _logoutHat = NewYearDecor.AttachHat(logoutBtn);
+        ApplyLogoutHat();
         return new ScrollViewer
         {
             Content = layout,

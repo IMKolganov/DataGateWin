@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">Įrenginio ID</x:String>
     <x:String x:Key="Account_Version">Programos versija</x:String>
     <x:String x:Key="Account_CopyAll">Kopijuoti viską</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Naujųjų metų tema</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Automatiškai įsijungia gruodį, sausį ir vasarį</x:String>
+    <x:String x:Key="NewYear_OffTitle">Ne šventinė nuotaika?</x:String>
+    <x:String x:Key="NewYear_OffText">Nei sniego, nei žaisliukų.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Palikti išjungtą</x:String>
+    <x:String x:Key="NewYear_OffRestore">Grąžinti šventę</x:String>
+    <x:String x:Key="Announcements_Title">Pranešimai</x:String>
+    <x:String x:Key="Announcements_Empty">Pranešimų dar nėra.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Nepavyko įkelti pranešimų.</x:String>
+    <x:String x:Key="Announcements_Retry">Bandyti dar kartą</x:String>
 </ResourceDictionary>

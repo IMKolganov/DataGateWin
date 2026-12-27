@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID thiết bị</x:String>
     <x:String x:Key="Account_Version">Phiên bản ứng dụng</x:String>
     <x:String x:Key="Account_CopyAll">Sao chép tất cả</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Giao diện năm mới</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Tự động bật vào tháng 12, tháng 1 và tháng 2</x:String>
+    <x:String x:Key="NewYear_OffTitle">Không có hứng đón Tết?</x:String>
+    <x:String x:Key="NewYear_OffText">Không tuyết, không quả châu.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Cứ để tắt</x:String>
+    <x:String x:Key="NewYear_OffRestore">Đưa không khí lễ hội trở lại</x:String>
+    <x:String x:Key="Announcements_Title">Thông báo</x:String>
+    <x:String x:Key="Announcements_Empty">Chưa có thông báo nào.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Không tải được thông báo.</x:String>
+    <x:String x:Key="Announcements_Retry">Thử lại</x:String>
 </ResourceDictionary>

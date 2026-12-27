@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">Cihaz kimliği</x:String>
     <x:String x:Key="Account_Version">Uygulama sürümü</x:String>
     <x:String x:Key="Account_CopyAll">Tümünü kopyala</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Yılbaşı teması</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Aralık, ocak ve şubat aylarında otomatik açılır</x:String>
+    <x:String x:Key="NewYear_OffTitle">Kutlama havasında değil misin?</x:String>
+    <x:String x:Key="NewYear_OffText">Ne kar var ne süs topu.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Kapalı kalsın</x:String>
+    <x:String x:Key="NewYear_OffRestore">Bayramı geri getir</x:String>
+    <x:String x:Key="Announcements_Title">Bildirimler</x:String>
+    <x:String x:Key="Announcements_Empty">Henüz bildirim yok.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Bildirimler yüklenemedi.</x:String>
+    <x:String x:Key="Announcements_Retry">Tekrar dene</x:String>
 </ResourceDictionary>

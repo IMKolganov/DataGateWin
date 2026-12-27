@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">ID на устройството</x:String>
     <x:String x:Key="Account_Version">Версия на приложението</x:String>
     <x:String x:Key="Account_CopyAll">Копиране на всичко</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Новогодишна тема</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Включва се автоматично през декември, януари и февруари</x:String>
+    <x:String x:Key="NewYear_OffTitle">Без празник?</x:String>
+    <x:String x:Key="NewYear_OffText">Нито сняг, нито играчки.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Остави така</x:String>
+    <x:String x:Key="NewYear_OffRestore">Върни празника</x:String>
+    <x:String x:Key="Announcements_Title">Известия</x:String>
+    <x:String x:Key="Announcements_Empty">Все още няма известия.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Известията не можаха да се заредят.</x:String>
+    <x:String x:Key="Announcements_Retry">Опитай отново</x:String>
 </ResourceDictionary>

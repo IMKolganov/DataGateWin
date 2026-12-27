@@ -438,4 +438,14 @@
     <x:String x:Key="Account_DeviceId">Ierīces ID</x:String>
     <x:String x:Key="Account_Version">Lietotnes versija</x:String>
     <x:String x:Key="Account_CopyAll">Kopēt visu</x:String>
+    <x:String x:Key="Settings_NewYearTheme">Jaungada motīvs</x:String>
+    <x:String x:Key="Settings_NewYearThemeHint">Automātiski ieslēdzas decembrī, janvārī un februārī</x:String>
+    <x:String x:Key="NewYear_OffTitle">Nav svētku noskaņas?</x:String>
+    <x:String x:Key="NewYear_OffText">Ne sniega, ne bumbu.</x:String>
+    <x:String x:Key="NewYear_OffKeep">Atstāt izslēgtu</x:String>
+    <x:String x:Key="NewYear_OffRestore">Atgriezt svētkus</x:String>
+    <x:String x:Key="Announcements_Title">Paziņojumi</x:String>
+    <x:String x:Key="Announcements_Empty">Paziņojumu vēl nav.</x:String>
+    <x:String x:Key="Announcements_LoadFailed">Neizdevās ielādēt paziņojumus.</x:String>
+    <x:String x:Key="Announcements_Retry">Mēģināt vēlreiz</x:String>
 </ResourceDictionary>
