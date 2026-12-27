@@ -352,6 +352,7 @@ public partial class App : Application
                 throw new InvalidOperationException("Api:BaseUrl is missing.");
 
             ConfigureCrashReporting(apiSettings.BaseUrl);
+            DataGateWin.Services.ClientDiagnostics.Start(apiSettings.BaseUrl);
             ClientOutdatedUi.Install();
             _ = CrashReporter.FlushPendingAsync(CancellationToken.None);
 
