@@ -24,7 +24,9 @@ public sealed class HomeController : IDisposable
     private CancellationTokenSource? _connectCts;
     private CancellationTokenSource? _connectWatchdogCts;
     private int _connectWatchdogGeneration;
-    private bool _desiredConnected;
+    private readonly CatalogRecovery _recovery = new();
+    private int _connectGeneration;
+    private volatile bool _desiredConnected;
     private int _reconnectAttempt;
     private int _reconnectScheduled;
     private VpnConnectionSessionInfo? _networkInfoRefreshTarget;
@@ -54,6 +56,8 @@ public sealed class HomeController : IDisposable
             _attemptServerName = null;
             _sessionInfo = null;
         }
+        if (stage == ConnectionPreparationStage.Selected && selection != null)
+            _recovery.Selected(selection.ServerId, selection.PreferredAdapterName == "xray0");
         if (selection is not null)
         {
             _attemptServerName = selection.ServerName;
@@ -98,7 +102,7 @@ public sealed class HomeController : IDisposable
     public HomeController()
     {
         var serversApi = new OpenVpnServersApiClient(App.AuthedApiHttp);
-        var selector = new WssServerSelector(serversApi);
+        var selector = new WssServerSelector(serversApi) { Recovery = _recovery };
         var filesApi = new OpenVpnFilesApiClient(App.AuthedApiHttp, Log);
         var xrayFilesApi = new XrayClientLinksApiClient(App.AuthedApiHttp);
 
@@ -253,7 +257,10 @@ public sealed class HomeController : IDisposable
 
     public async Task<bool> ConnectAsync(bool autoPickServer, int? manualVpnServerId)
     {
+        CancelConnectWatchdog();
+        Interlocked.Increment(ref _connectGeneration);
         _desiredConnected = true;
+        _recovery.Begin(autoPickServer);
         _connectAutoPick = autoPickServer;
         _connectManualId = manualVpnServerId;
         _connectImportedProfileId = null;
@@ -265,7 +272,10 @@ public sealed class HomeController : IDisposable
     /// <returns>True when a start was accepted (or the desired session was already up).</returns>
     public async Task<bool> ConnectImportedProfileAsync(Guid profileId, OpenVpnAuthCredentials? credentials = null)
     {
+        CancelConnectWatchdog();
+        Interlocked.Increment(ref _connectGeneration);
         _desiredConnected = true;
+        _recovery.Cancel();
         _connectImportedProfileId = profileId;
         _connectManualId = null;
         _connectImportedCreds = credentials;
@@ -278,6 +288,8 @@ public sealed class HomeController : IDisposable
     public async Task<bool> DisconnectForLogoutAsync()
     {
         var hadSession = _desiredConnected || _lastUiState != UiState.Idle;
+        Interlocked.Increment(ref _connectGeneration);
+        _recovery.Cancel();
         _desiredConnected = false;
         _connectImportedCreds = null;
         CancelConnectWatchdog();
@@ -305,6 +317,8 @@ public sealed class HomeController : IDisposable
 
     public async Task DisconnectAsync()
     {
+        Interlocked.Increment(ref _connectGeneration);
+        _recovery.Cancel();
         _desiredConnected = false;
         _connectImportedCreds = null;
         CancelConnectWatchdog();
@@ -398,6 +412,11 @@ public sealed class HomeController : IDisposable
                 if (_connectImportedProfileId is not null)
                     _desiredConnected = false;
 
+                if (!_desiredConnected)
+                {
+                    if (_engine.LastStartFailedNoEligibleServers) _recovery.End("NoEligibleServers", "NoEligibleServers");
+                    else _recovery.End("ConfigurationFailed", "Unknown");
+                }
                 ApplyUiState(UiState.Idle, ComposeStartFailedStatus);
                 if (_desiredConnected)
                     _ = ScheduleReconnectAsync();
@@ -513,13 +532,14 @@ public sealed class HomeController : IDisposable
         }
     }
 
-    private async Task<bool> EnsureDisconnectedAsync(bool userInitiated)
+    private async Task<bool> EnsureDisconnectedAsync(bool userInitiated, int? expectedGeneration = null)
     {
         var ct = _lifetimeCts?.Token ?? CancellationToken.None;
 
         await _opLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            if (expectedGeneration is int cycle && cycle != Volatile.Read(ref _connectGeneration)) return false;
             ApplyKeyed(UiState.Disconnecting, "Home_Status_Disconnecting");
 
             var stopped = await _engine.StopSessionSafeAsync(ct).ConfigureAwait(false);
@@ -728,6 +748,7 @@ public sealed class HomeController : IDisposable
         {
             if (!_desiredConnected || ShouldSkipImportedAuthReconnect())
                 return;
+            _recovery.Lost("Unknown");
             _reconnectAttempt++;
             BeginJournalAttempt();
             var delay = ReconnectPolicy.GetDelay(_reconnectAttempt);
@@ -853,6 +874,7 @@ public sealed class HomeController : IDisposable
             var raw = ev.Message;
             if (VpnUserFacingError.FromMessage(raw) == Loc.T("Home_Error_Permission"))
             {
+                _recovery.End("PermissionDenied", "PermissionDenied");
                 _desiredConnected = false;
                 try { _connectCts?.Cancel(); } catch { /* ignore */ }
             }
@@ -865,6 +887,7 @@ public sealed class HomeController : IDisposable
 
         if (ev.Kind == EngineEventKind.EngineExited)
         {
+            _recovery.Lost("EngineExited");
             Log(Loc.T("Home_Log_ErrorFmt", Loc.T("Home_Error_EngineExit")));
             ClearSessionInfo();
             ApplyUiState(UiState.Idle, () =>
@@ -910,6 +933,7 @@ public sealed class HomeController : IDisposable
 
     private void ApplyConnected(string? engineState)
     {
+        _recovery.Connected();
         ApplyUiState(UiState.Connected, () => ConnectedStatusText(engineState));
         var target = _sessionInfo;
         if (target is not null && !ReferenceEquals(_networkInfoRefreshTarget, target))
@@ -1043,7 +1067,8 @@ public sealed class HomeController : IDisposable
     {
         try
         {
-            await Task.Delay(HomeSessionUiPolicy.ConnectEventWatchdog, ct).ConfigureAwait(false);
+            var timeout = _recovery.HandshakeMs is int ms ? TimeSpan.FromMilliseconds(ms) : HomeSessionUiPolicy.ConnectEventWatchdog;
+            await Task.Delay(timeout, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -1056,11 +1081,23 @@ public sealed class HomeController : IDisposable
             return;
 
         Log(Loc.T("Home_Log_ErrorFmt", Loc.T("Home_Error_Timeout")));
+        var cycle = Volatile.Read(ref _connectGeneration);
+        var retry = _desiredConnected && _recovery.HandshakeMs != null;
+        if (ct.IsCancellationRequested || generation != Volatile.Read(ref _connectWatchdogGeneration)) return;
+        _recovery.Lost("VpnHandshakeTimeout");
         _desiredConnected = false;
         CancelConnectWatchdog();
         try
         {
-            await EnsureDisconnectedAsync(userInitiated: false).ConfigureAwait(false);
+            var stopped = await EnsureDisconnectedAsync(userInitiated: false, expectedGeneration: cycle).ConfigureAwait(false);
+            if (cycle != Volatile.Read(ref _connectGeneration)) return;
+            if (stopped && retry && _recovery.HandshakeMs != null)
+            {
+                _desiredConnected = true;
+                TryScheduleReconnect();
+                return;
+            }
+            _recovery.End("ConnectionFailed", "VpnHandshakeTimeout");
         }
         catch (Exception ex)
         {
@@ -1073,6 +1110,8 @@ public sealed class HomeController : IDisposable
 
     public void Dispose()
     {
+        Interlocked.Increment(ref _connectGeneration);
+        _recovery.End("ApplicationStopped", "ApplicationShutdown");
         _desiredConnected = false;
         CancelConnectWatchdog();
         try { _connectCts?.Cancel(); } catch (Exception ex) { CrashReporter.ReportNonFatal(ex, "HomeController.DisposeConnectCancel"); }

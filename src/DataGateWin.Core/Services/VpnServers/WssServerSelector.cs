@@ -6,6 +6,7 @@ namespace DataGateWin.Services.VpnServers;
 
 public sealed class WssServerSelector(OpenVpnServersApiClient apiClient)
 {
+    public CatalogRecovery? Recovery { get; init; }
     private int? _lastSelectedServerId;
 
     public Task<VpnServerV2Dto?> GetBestWssAsync(CancellationToken ct) =>
@@ -87,6 +88,16 @@ public static bool IsOpenVpnDirect(VpnServerV2Dto? server) =>
         var ranked = (online.Count > 0 ? online : eligible)
             .OrderBy(x => x.CountConnectedClients)
             .ToList();
+
+        ct.ThrowIfCancellationRequested();
+        if (autoPick && Recovery?.Next(ranked.Select(x => x.VpnServerResponses.VpnServer)
+                .Where(s => s.IsOnline && !s.IsDisabled && !s.IsDeleted && s.Id > 0)
+                .Select(s => s.Id).ToArray()) is int target)
+        {
+            if (target == 0) return null;
+            _lastSelectedServerId = target;
+            return ranked.First(x => x.VpnServerResponses.VpnServer.Id == target);
+        }
 
         if (ranked.Count == 1)
         {
