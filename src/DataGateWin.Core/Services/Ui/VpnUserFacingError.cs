@@ -36,7 +36,8 @@ public static class VpnUserFacingError
             if (cur is OperationCanceledException)
                 return Loc.T("Home_Error_Canceled");
 
-            if (cur is HttpListenerException or UnauthorizedAccessException)
+            // 32 / 183 = the loopback port is busy (another sign-in is waiting), not a permission problem.
+            if (cur is HttpListenerException { ErrorCode: not (32 or 183) } or UnauthorizedAccessException)
                 return Loc.T("Home_Error_Permission");
 
             if (cur is SocketException)

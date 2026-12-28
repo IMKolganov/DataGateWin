@@ -20,13 +20,14 @@ internal static class NewYearSnow
 {
     private const int FlakeCount = 70;
 
-    /// <summary>Adds the snow on top of <paramref name="host"/>; it never takes pointer input.</summary>
+    /// <summary>Adds the snow behind the content of <paramref name="host"/>; it never takes pointer input.</summary>
     public static void Attach(Grid host, Window window)
     {
         var canvas = new Canvas { IsHitTestVisible = false };
         Grid.SetRowSpan(canvas, Math.Max(1, host.RowDefinitions.Count));
         Grid.SetColumnSpan(canvas, Math.Max(1, host.ColumnDefinitions.Count));
-        host.Children.Add(canvas);
+        // First child = drawn first, so the snow falls behind the content, never over the text.
+        host.Children.Insert(0, canvas);
 
         void Rebuild()
         {

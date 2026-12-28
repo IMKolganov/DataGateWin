@@ -142,6 +142,7 @@ public partial class App : Application
                 $"[app] ===== DataGateWin started pid={Environment.ProcessId} =====");
             WinUiLanguageService.ApplyFromSettings();
             NormalizeThemeSetting();
+            NewYearResources.Apply();
             NewYearTheme.Changed += OnNewYearThemeChanged;
 
             File.AppendAllText(boot, "RunStartupAsync begin\n");
@@ -480,6 +481,15 @@ public partial class App : Application
     /// <summary>Re-apply colors and icons after the holiday look was switched.</summary>
     private void OnNewYearThemeChanged()
     {
+        NewYearResources.Apply();
+        // Controls read the accent when the theme is applied, so flip it off and on to repaint what is open.
+        if (CurrentMainWindow?.Content is FrameworkElement shell)
+        {
+            var current = ResolveElementTheme();
+            shell.RequestedTheme = current == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+            shell.RequestedTheme = current;
+        }
+
         ApplyElementTheme();
         if (CurrentMainWindow is { } window)
             AppIcon.ApplyToWindow(window);

@@ -104,6 +104,17 @@ public static class UiThemeBrushes
         RefreshChrome(target, Managed.GetValue(target, _ => new ManagedChrome()));
     }
 
+    /// <summary>Undo <see cref="ApplyNeutralBackground"/>: the element goes back to showing what is behind it.</summary>
+    public static void ClearNeutralBackground(FrameworkElement target)
+    {
+        if (!Managed.TryGetValue(target, out var state) || !state.Neutral)
+            return;
+
+        state.Neutral = false;
+        if (target is Panel panel) panel.Background = null;
+        else if (target is Control control) control.Background = null;
+    }
+
     private static void ManageChrome(FrameworkElement target, bool background, bool stroke)
     {
         if (!Managed.TryGetValue(target, out var state))

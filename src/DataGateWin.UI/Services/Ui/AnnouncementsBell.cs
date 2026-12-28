@@ -56,6 +56,8 @@ internal sealed class AnnouncementsBell
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(20),
             Flyout = _flyout,
+            // UiCompact squeezes every button to 28 px; this round 40 px one must keep its size.
+            Tag = "hero",
         };
         Button = button;
         View = new Grid { Width = 44, Height = 44 };

@@ -90,7 +90,16 @@ public sealed partial class MainWindow : Window
         });
 
     private void OnNewYearThemeChanged()
-        => AppIcon.TryAssignBrandMark(TitleBarBrandMark, decodePixelWidth: 40);
+    {
+        AppIcon.TryAssignBrandMark(TitleBarBrandMark, decodePixelWidth: 40);
+        // Pages keep their decorations between visits, so repaint them now (after the app-wide colors changed).
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _homePage?.RefreshNewYear();
+            if (NavFrame.Content is SettingsPage settings)
+                settings.ApplyOnShown();
+        });
+    }
 
     private void OnActivated(object sender, WindowActivatedEventArgs args)
     {

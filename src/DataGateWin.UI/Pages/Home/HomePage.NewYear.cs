@@ -32,7 +32,8 @@ public sealed partial class HomePage
         _bell = new AnnouncementsBell(App.Announcements);
         _bell.View.HorizontalAlignment = HorizontalAlignment.Left;
         _bell.View.VerticalAlignment = VerticalAlignment.Top;
-        _bell.View.Margin = new Thickness(-8, -32, 0, 0);
+        // No negative top margin: the slot of this overlay clips whatever hangs above it, which squashed the button.
+        _bell.View.Margin = new Thickness(-8, 0, 0, 0);
         HeroOverlay.Children.Add(_bell.View);
 
         ApplyNewYear();
@@ -46,6 +47,14 @@ public sealed partial class HomePage
         if (_connectHat is not null)
             _connectHat.Visibility = visibility;
         NewYearTheme.PaintPrimaryButton(ConnectButton, _usualConnectBrush);
+    }
+
+    /// <summary>Repaint the holiday decorations after the look was switched on or off.</summary>
+    public void RefreshNewYear()
+    {
+        ApplyHomeCardTheme();
+        ApplyTrafficColors();
+        ApplyNewYear();
     }
 
     /// <summary>Called when the window comes back to the foreground or Home is shown.</summary>

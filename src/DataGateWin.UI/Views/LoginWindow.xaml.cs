@@ -16,25 +16,46 @@ public sealed partial class LoginWindow : Window
     private readonly LoginViewModel _vm;
     private bool _suppressLanguageCombo;
 
+    private FrameworkElement? _baubles;
+    private Canvas? _signInHat;
+    private Canvas? _totpHat;
+
     private void ApplyNewYearDecor()
     {
         NewYearSnow.Attach(LoginRoot, this);
-        if (!NewYearTheme.IsActive)
-            return;
 
         // Hang from the top edge, left of the report button.
-        var baubles = new Viewbox { Width = 76, Child = NewYearDecor.Baubles(), IsHitTestVisible = false };
-        baubles.HorizontalAlignment = HorizontalAlignment.Right;
-        baubles.VerticalAlignment = VerticalAlignment.Top;
-        baubles.Margin = new Thickness(0, -28, 0, -40);
-        Grid.SetColumn(baubles, 1);
-        LoginHeader.Children.Add(baubles);
+        _baubles = new Viewbox { Width = 76, Child = NewYearDecor.Baubles(), IsHitTestVisible = false };
+        _baubles.HorizontalAlignment = HorizontalAlignment.Right;
+        _baubles.VerticalAlignment = VerticalAlignment.Top;
+        _baubles.Margin = new Thickness(0, -28, 0, -40);
+        Grid.SetColumn(_baubles, 1);
+        LoginHeader.Children.Add(_baubles);
 
-        UiThemeBrushes.ApplyNeutralBackground(LoginRoot);
+        _signInHat = NewYearDecor.AttachHat(SignInButton);
+        _totpHat = NewYearDecor.AttachHat(TotpVerifyButton);
+
+        NewYearTheme.Changed += RefreshNewYearDecor;
+        RefreshNewYearDecor();
+    }
+
+    private void RefreshNewYearDecor()
+    {
+        var active = NewYearTheme.IsActive;
+        var visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        if (_baubles is not null)
+            _baubles.Visibility = visibility;
+        if (_signInHat is not null)
+            _signInHat.Visibility = visibility;
+        if (_totpHat is not null)
+            _totpHat.Visibility = visibility;
+
+        if (active)
+            UiThemeBrushes.ApplyNeutralBackground(LoginRoot);
+        else
+            UiThemeBrushes.ClearNeutralBackground(LoginRoot);
         NewYearTheme.PaintPrimaryButton(SignInButton);
         NewYearTheme.PaintPrimaryButton(TotpVerifyButton);
-        NewYearDecor.AttachHat(SignInButton);
-        NewYearDecor.AttachHat(TotpVerifyButton);
     }
 
     public LoginWindow(AuthStateStore authState)
@@ -194,6 +215,7 @@ public sealed partial class LoginWindow : Window
     private void OnLoginClosed(object sender, WindowEventArgs args)
     {
         WinUiLanguageService.LanguageChanged -= OnUiLanguageChanged;
+        NewYearTheme.Changed -= RefreshNewYearDecor;
         try
         {
             if (_vm.CancelCommand.CanExecute(null))

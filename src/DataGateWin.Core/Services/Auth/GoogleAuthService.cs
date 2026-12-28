@@ -27,7 +27,9 @@ public sealed class GoogleAuthService(HttpClient http)
         string dataGateApiBaseUrl,
         CancellationToken ct)
     {
-        var redirectUri = $"http://127.0.0.1:{port}/";
+        // Bind first: the redirect URI must carry the port that is really listening.
+        using var listener = StartLoopbackListener(port, out var boundPort, ct);
+        var redirectUri = $"http://127.0.0.1:{boundPort}/";
         var state = GenerateState();
         var pkce = PkcePair.CreateS256();
 
@@ -38,7 +40,7 @@ public sealed class GoogleAuthService(HttpClient http)
             codeChallenge: pkce.CodeChallenge
         );
 
-        var query = await GetQueryAsync(authorizationUrl, port, state, ct);
+        var query = await GetQueryAsync(listener, authorizationUrl, state, ct);
 
         var error = query["error"];
         if (IsUserCancelledError(error))
@@ -104,26 +106,64 @@ public sealed class GoogleAuthService(HttpClient http)
             $"&prompt=select_account";
     }
 
+    /// <summary>
+    /// Starts the loopback listener on <paramref name="preferredPort"/>. Windows can keep a port from us
+    /// (Hyper-V / WSL / Docker reserve ranges that change at every boot, or another program holds it),
+    /// so other ports are tried until one is free or the sign-in is cancelled.
+    /// Google accepts any loopback port for installed apps.
+    /// </summary>
+    private static HttpListener StartLoopbackListener(int preferredPort, out int boundPort, CancellationToken ct)
+    {
+        const int MaxAccessDenied = 50;
+        var random = new Random();
+        var tried = new HashSet<int>();
+        var accessDenied = 0;
+        var port = preferredPort;
+
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            var listener = new HttpListener();
+            listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+            try
+            {
+                listener.Start();
+                boundPort = port;
+                return listener;
+            }
+            catch (HttpListenerException ex) when (ex.ErrorCode is 5 or 32 or 183)
+            {
+                listener.Close();
+                // Busy ports (32 / 183) are skipped for as long as it takes. A permission error on many
+                // different ports is a real problem and must not loop forever.
+                if (ex.ErrorCode == 5 && ++accessDenied >= MaxAccessDenied)
+                {
+                    throw new InvalidOperationException(
+                        $"Cannot start Google sign-in listener: access denied on {accessDenied} ports. {ex.Message}", ex);
+                }
+            }
+            catch (HttpListenerException ex)
+            {
+                listener.Close();
+                throw new InvalidOperationException(
+                    $"Cannot start Google sign-in listener on http://127.0.0.1:{port}/. {ex.Message}", ex);
+            }
+
+            tried.Add(port);
+            do
+            {
+                port = random.Next(49152, 65536);
+            }
+            while (tried.Contains(port) && tried.Count < 16000);
+        }
+    }
+
     private async Task<NameValueCollection> GetQueryAsync(
+        HttpListener listener,
         string authorizationUrl,
-        int port,
         string state,
         CancellationToken ct)
     {
-        var prefix = $"http://127.0.0.1:{port}/";
-
-        using var listener = new HttpListener();
-        listener.Prefixes.Add(prefix);
-        try
-        {
-            listener.Start();
-        }
-        catch (HttpListenerException ex)
-        {
-            throw new InvalidOperationException(
-                "Cannot start Google sign-in listener on " + prefix + ". " + ex.Message, ex);
-        }
-
         using var reg = ct.Register(() =>
         {
             try { listener.Stop(); } catch { }
