@@ -12,6 +12,8 @@ using DataGateWin.Services.Ui;
 using DataGateWin.Services.VpnServers;
 using DataGateWin.Services.Xray;
 
+using DataGateWin.Services.Traffic;
+
 namespace DataGateWin.Controllers;
 
 public sealed class HomeController : IDisposable
@@ -22,7 +24,9 @@ public sealed class HomeController : IDisposable
     private CancellationTokenSource? _connectCts;
     private CancellationTokenSource? _connectWatchdogCts;
     private int _connectWatchdogGeneration;
-    private bool _desiredConnected;
+    private readonly CatalogRecovery _recovery = new();
+    private int _connectGeneration;
+    private volatile bool _desiredConnected;
     private int _reconnectAttempt;
     private int _reconnectScheduled;
     private VpnConnectionSessionInfo? _networkInfoRefreshTarget;
@@ -52,6 +56,8 @@ public sealed class HomeController : IDisposable
             _attemptServerName = null;
             _sessionInfo = null;
         }
+        if (stage == ConnectionPreparationStage.Selected && selection != null)
+            _recovery.Selected(selection.ServerId, selection.PreferredAdapterName == "xray0");
         if (selection is not null)
         {
             _attemptServerName = selection.ServerName;
@@ -69,6 +75,11 @@ public sealed class HomeController : IDisposable
     private Action<string>? _log;
 
     private UiState _lastUiState = UiState.Idle;
+    // The live log lives here, not on the Home page, so nothing is lost while another tab is open.
+    private readonly List<string> _liveLog = new();
+    private readonly object _liveLogLock = new();
+    /// <summary>The engine has answered at least once, so the shown state is real.</summary>
+    private bool _engineStatusKnown;
     private string _lastStatusText = Loc.T("Home_Status_Idle");
     private Func<string>? _statusComposer;
     private VpnConnectionSessionInfo? _sessionInfo;
@@ -76,13 +87,22 @@ public sealed class HomeController : IDisposable
     /// <summary>Fired on every VPN UI state change (engine and user actions). Used by tray toasts.</summary>
     public event Action<UiState, string>? UiStateChanged;
 
+    /// <summary>History of established sessions; recorded even while Home is not shown.</summary>
+    public ConnectionJournal Journal { get; } = ConnectionJournal.CreateDefault();
+
+    /// <summary>Last live engine totals; null once the session's final report arrived.</summary>
+    public EngineTrafficReading? LastEngineTraffic { get; private set; }
+
+    /// <summary>Raised from the IPC thread for every live engine report.</summary>
+    public event Action<EngineTrafficReading>? EngineTrafficReported;
+
     public UiState LastUiState => _lastUiState;
     public string LastStatusText => _lastStatusText;
 
     public HomeController()
     {
         var serversApi = new OpenVpnServersApiClient(App.AuthedApiHttp);
-        var selector = new WssServerSelector(serversApi);
+        var selector = new WssServerSelector(serversApi) { Recovery = _recovery };
         var filesApi = new OpenVpnFilesApiClient(App.AuthedApiHttp, Log);
         var xrayFilesApi = new XrayClientLinksApiClient(App.AuthedApiHttp);
 
@@ -107,6 +127,13 @@ public sealed class HomeController : IDisposable
 
     public void AppendLogLine(string line) => Log(line);
 
+    /// <summary>The recent log lines shown under Details on the Home page.</summary>
+    public string LiveLogText()
+    {
+        lock (_liveLogLock)
+            return InMemoryLogBudget.JoinLinesForTextBox(_liveLog);
+    }
+
     public void ReapplyUiToLastState()
         => ApplyUiState(_lastUiState, _statusComposer ?? (() => Loc.T("Home_Status_Idle")));
 
@@ -123,15 +150,31 @@ public sealed class HomeController : IDisposable
         AppSettingsStore.SaveSafe(s);
     }
 
-    public void RememberImportedAuthUsername(Guid profileId, string? username)
+    public void RememberImportedAuth(Guid profileId, OpenVpnAuthCredentials creds)
     {
-        if (string.IsNullOrWhiteSpace(username))
-            return;
         var profile = _importedProfiles.Get(profileId);
         if (profile is null)
             return;
-        profile.LastAuthUsername = username.Trim();
-        _importedProfiles.Upsert(profile);
+
+        var changed = false;
+        if (!string.IsNullOrWhiteSpace(creds.Username) && profile.LastAuthUsername != creds.Username.Trim())
+        {
+            profile.LastAuthUsername = creds.Username.Trim();
+            changed = true;
+        }
+
+        if (creds.RememberPassword is { } remember)
+        {
+            var protectedPass = remember ? SavedAuthPassword.Protect(creds.Password) : null;
+            if (profile.EncryptedAuthPassword != protectedPass)
+            {
+                profile.EncryptedAuthPassword = protectedPass;
+                changed = true;
+            }
+        }
+
+        if (changed)
+            _importedProfiles.Upsert(profile);
     }
 
     public void AttachUi(
@@ -168,8 +211,10 @@ public sealed class HomeController : IDisposable
             _lifetimeCts = new CancellationTokenSource();
 
         var ct = _lifetimeCts.Token;
+        // Only the first visit shows "Attaching"; later ones re-check quietly, without flicker.
         var returningToPage =
-            _lastUiState is UiState.Connected or UiState.Connecting or UiState.Disconnecting
+            _engineStatusKnown
+            || _lastUiState is UiState.Connected or UiState.Connecting or UiState.Disconnecting
             || _sessionInfo is { HasIdentity: true }
             || _desiredConnected;
 
@@ -183,6 +228,7 @@ public sealed class HomeController : IDisposable
             await _engine.AttachOrStartAsync(ct).ConfigureAwait(false);
             RememberSelectionFromEngine();
             await RefreshStatusAsync(ct).ConfigureAwait(false);
+            _engineStatusKnown = true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -211,26 +257,68 @@ public sealed class HomeController : IDisposable
 
     public async Task<bool> ConnectAsync(bool autoPickServer, int? manualVpnServerId)
     {
+        CancelConnectWatchdog();
+        Interlocked.Increment(ref _connectGeneration);
         _desiredConnected = true;
+        _recovery.Begin(autoPickServer);
         _connectAutoPick = autoPickServer;
         _connectManualId = manualVpnServerId;
         _connectImportedProfileId = null;
         _connectImportedCreds = null;
+        BeginJournalAttempt();
         return await Task.Run(EnsureConnectedAsync).ConfigureAwait(false);
     }
 
     /// <returns>True when a start was accepted (or the desired session was already up).</returns>
     public async Task<bool> ConnectImportedProfileAsync(Guid profileId, OpenVpnAuthCredentials? credentials = null)
     {
+        CancelConnectWatchdog();
+        Interlocked.Increment(ref _connectGeneration);
         _desiredConnected = true;
+        _recovery.Cancel();
         _connectImportedProfileId = profileId;
         _connectManualId = null;
         _connectImportedCreds = credentials;
+        BeginJournalAttempt();
         return await Task.Run(EnsureConnectedAsync).ConfigureAwait(false);
+    }
+
+    /// <summary>The VPN must not outlive the account that opened it.</summary>
+    /// <returns>False when a running or pending session could not be stopped.</returns>
+    public async Task<bool> DisconnectForLogoutAsync()
+    {
+        var hadSession = _desiredConnected || _lastUiState != UiState.Idle;
+        Interlocked.Increment(ref _connectGeneration);
+        _recovery.Cancel();
+        _desiredConnected = false;
+        _connectImportedCreds = null;
+        CancelConnectWatchdog();
+        try { _connectCts?.Cancel(); } catch { /* ignore */ }
+        // Ask the engine even when the UI looks idle; a failure then has nothing to protect.
+        var stopped = await EnsureDisconnectedAsync(userInitiated: true);
+        return stopped || !hadSession;
+    }
+
+    private void BeginJournalAttempt()
+    {
+        try
+        {
+            if (_connectImportedProfileId is Guid id)
+                Journal.BeginAttempt(0, ListImportedProfiles().FirstOrDefault(p => p.Id == id)?.Name);
+            else
+                Journal.BeginAttempt(_connectAutoPick ? 0 : _connectManualId ?? 0, null);
+        }
+        catch (Exception ex)
+        {
+            // History is optional; it must never block connecting.
+            CrashReporter.ReportNonFatal(ex, "HomeController.BeginJournalAttempt");
+        }
     }
 
     public async Task DisconnectAsync()
     {
+        Interlocked.Increment(ref _connectGeneration);
+        _recovery.Cancel();
         _desiredConnected = false;
         _connectImportedCreds = null;
         CancelConnectWatchdog();
@@ -324,6 +412,11 @@ public sealed class HomeController : IDisposable
                 if (_connectImportedProfileId is not null)
                     _desiredConnected = false;
 
+                if (!_desiredConnected)
+                {
+                    if (_engine.LastStartFailedNoEligibleServers) _recovery.End("NoEligibleServers", "NoEligibleServers");
+                    else _recovery.End("ConfigurationFailed", "Unknown");
+                }
                 ApplyUiState(UiState.Idle, ComposeStartFailedStatus);
                 if (_desiredConnected)
                     _ = ScheduleReconnectAsync();
@@ -439,23 +532,26 @@ public sealed class HomeController : IDisposable
         }
     }
 
-    private async Task EnsureDisconnectedAsync(bool userInitiated)
+    private async Task<bool> EnsureDisconnectedAsync(bool userInitiated, int? expectedGeneration = null)
     {
         var ct = _lifetimeCts?.Token ?? CancellationToken.None;
 
         await _opLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            if (expectedGeneration is int cycle && cycle != Volatile.Read(ref _connectGeneration)) return false;
             ApplyKeyed(UiState.Disconnecting, "Home_Status_Disconnecting");
 
-            await _engine.StopSessionSafeAsync(ct).ConfigureAwait(false);
+            var stopped = await _engine.StopSessionSafeAsync(ct).ConfigureAwait(false);
             ClearSessionInfo();
 
             ApplyKeyed(UiState.Idle, userInitiated ? "Home_Status_Idle" : "Home_Status_IdleDisconnected");
+            return stopped;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             ApplyKeyed(UiState.Idle, "Home_Status_Idle");
+            return false;
         }
         catch (Exception ex)
         {
@@ -464,6 +560,7 @@ public sealed class HomeController : IDisposable
             ApplyUiState(UiState.Idle, () =>
                 Loc.T("Home_Status_IdleErrorFmt", VpnUserFacingError.FromException(ex)));
             Log(Loc.T("Home_Log_ErrorFmt", VpnUserFacingError.FromException(ex)));
+            return false;
         }
         finally
         {
@@ -551,11 +648,50 @@ public sealed class HomeController : IDisposable
         ClearSessionInfo();
         Log(Loc.T("Home_Error_OpenVpnAuth"));
         ApplyKeyed(UiState.Idle, "Home_Error_OpenVpnAuth");
-        _ = ContinueOpenVpnDynamicChallengeAsync(challenge);
+        _ = ContinueOpenVpnDynamicChallengeAsync(challenge.ToRequirement());
         return true;
     }
 
-    private async Task ContinueOpenVpnDynamicChallengeAsync(OpenVpnDynamicChallenge challenge)
+    /// <summary>Server rejected the credentials / 2FA code we just sent: reopen the prompt with an error.</summary>
+    private bool TryBeginOpenVpnAuthRetry(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)
+            || raw.IndexOf("AUTH_FAILED", StringComparison.OrdinalIgnoreCase) < 0
+            || _connectImportedProfileId is not Guid id
+            || _connectImportedCreds is not { } last
+            || PromptOpenVpnAuthAsync is null)
+            return false;
+
+        var profile = _importedProfiles.Get(id);
+        if (profile is null)
+            return false;
+
+        if (Interlocked.CompareExchange(ref _dynamicChallengeBusy, 1, 0) != 0)
+            return true;
+
+        var baseReq = OpenVpnAuthDetector.ForConnect(profile.ConfigText, last.Username);
+        var requirement = new OpenVpnAuthRequirement
+        {
+            NeedUsernamePassword = baseReq.NeedUsernamePassword,
+            NeedChallenge = baseReq.NeedChallenge || !string.IsNullOrEmpty(last.DynamicChallengeCookie),
+            ChallengePrompt = baseReq.ChallengePrompt,
+            ChallengeEcho = baseReq.ChallengeEcho,
+            PrefillUsername = last.Username,
+            PrefillPassword = last.Password,
+            PrefillRemember = last.RememberPassword ?? false,
+            ErrorMessage = Loc.T("Home_Error_OpenVpnAuthFailed"),
+        };
+
+        _desiredConnected = false;
+        CancelConnectWatchdog();
+        ClearSessionInfo();
+        Log(Loc.T("Home_Error_OpenVpnAuthFailed"));
+        ApplyKeyed(UiState.Idle, "Home_Error_OpenVpnAuthFailed");
+        _ = ContinueOpenVpnDynamicChallengeAsync(requirement);
+        return true;
+    }
+
+    private async Task ContinueOpenVpnDynamicChallengeAsync(OpenVpnAuthRequirement requirement)
     {
         try
         {
@@ -563,7 +699,7 @@ public sealed class HomeController : IDisposable
             if (prompt is null)
                 return;
 
-            var creds = await prompt(challenge.ToRequirement()).ConfigureAwait(false);
+            var creds = await prompt(requirement).ConfigureAwait(false);
             if (creds is null)
             {
                 ApplyKeyed(UiState.Idle, "Home_Error_Canceled");
@@ -573,7 +709,7 @@ public sealed class HomeController : IDisposable
             if (_connectImportedProfileId is not Guid id)
                 return;
 
-            RememberImportedAuthUsername(id, creds.Username);
+            RememberImportedAuth(id, creds);
             await ConnectImportedProfileAsync(id, creds).ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -612,7 +748,9 @@ public sealed class HomeController : IDisposable
         {
             if (!_desiredConnected || ShouldSkipImportedAuthReconnect())
                 return;
+            _recovery.Lost("Unknown");
             _reconnectAttempt++;
+            BeginJournalAttempt();
             var delay = ReconnectPolicy.GetDelay(_reconnectAttempt);
             var seconds = delay.TotalSeconds.ToString("0", CultureInfo.InvariantCulture);
             ApplyUiState(UiState.Connecting, () => Loc.T("Home_Status_ReconnectingFmt", seconds));
@@ -628,6 +766,18 @@ public sealed class HomeController : IDisposable
 
     private void HandleEngineEvent(EngineEvent ev)
     {
+        if (ev.Kind == EngineEventKind.Traffic)
+        {
+            Journal.Report(ev.SessionId, ev.BytesIn, ev.BytesOut, ev.IsFinal);
+            var reading = ev.IsFinal
+                ? null
+                : new EngineTrafficReading(ev.SessionId, ev.BytesIn, ev.BytesOut, DateTime.UtcNow);
+            LastEngineTraffic = reading;
+            if (reading is not null)
+                EngineTrafficReported?.Invoke(reading);
+            return;
+        }
+
         if (ev.Kind == EngineEventKind.StateChanged)
         {
             if (EngineState.IsIdle(ev.State) || EngineState.NeedsCleanup(ev.State))
@@ -679,7 +829,7 @@ public sealed class HomeController : IDisposable
         if (ev.Kind == EngineEventKind.Disconnected)
         {
             var rawReason = ev.Reason;
-            if (TryBeginOpenVpnDynamicChallenge(rawReason))
+            if (TryBeginOpenVpnDynamicChallenge(rawReason) || TryBeginOpenVpnAuthRetry(rawReason))
                 return;
 
             Log(Loc.T("Home_Log_DisconnectedLineFmt",
@@ -716,13 +866,15 @@ public sealed class HomeController : IDisposable
 
         if (ev.Kind == EngineEventKind.Error)
         {
-            if (TryBeginOpenVpnDynamicChallenge(ev.Message) || TryBeginOpenVpnDynamicChallenge(ev.Code))
+            if (TryBeginOpenVpnDynamicChallenge(ev.Message) || TryBeginOpenVpnDynamicChallenge(ev.Code)
+                || TryBeginOpenVpnAuthRetry(ev.Message) || TryBeginOpenVpnAuthRetry(ev.Code))
                 return;
 
             CancelConnectWatchdog();
             var raw = ev.Message;
             if (VpnUserFacingError.FromMessage(raw) == Loc.T("Home_Error_Permission"))
             {
+                _recovery.End("PermissionDenied", "PermissionDenied");
                 _desiredConnected = false;
                 try { _connectCts?.Cancel(); } catch { /* ignore */ }
             }
@@ -735,6 +887,7 @@ public sealed class HomeController : IDisposable
 
         if (ev.Kind == EngineEventKind.EngineExited)
         {
+            _recovery.Lost("EngineExited");
             Log(Loc.T("Home_Log_ErrorFmt", Loc.T("Home_Error_EngineExit")));
             ClearSessionInfo();
             ApplyUiState(UiState.Idle, () =>
@@ -780,6 +933,7 @@ public sealed class HomeController : IDisposable
 
     private void ApplyConnected(string? engineState)
     {
+        _recovery.Connected();
         ApplyUiState(UiState.Connected, () => ConnectedStatusText(engineState));
         var target = _sessionInfo;
         if (target is not null && !ReferenceEquals(_networkInfoRefreshTarget, target))
@@ -848,6 +1002,9 @@ public sealed class HomeController : IDisposable
         if (previous == UiState.Connecting && state is UiState.Idle or UiState.Connected)
             AddConnectionProgress(statusText);
         _lastStatusText = statusText;
+        Journal.Observe(state == UiState.Connected, _sessionInfo?.ServerId ?? 0,
+            _sessionInfo?.ServerName ?? _attemptServerName,
+            pending: state is UiState.Connecting or UiState.Disconnecting);
 
         var network = state is UiState.Connected or UiState.Connecting or UiState.Disconnecting
             ? _sessionInfo
@@ -867,9 +1024,19 @@ public sealed class HomeController : IDisposable
 
     private void Log(string line)
     {
+        // Persist first: lines must survive UI detach / restart (engine + app journal).
+        DataGateWin.Services.Logging.FileLogStore.Default.Write(line);
+
+        if (string.IsNullOrWhiteSpace(line))
+            return;
+        var redacted = DataGateWin.Services.Logging.LogRedactor.Redact(line);
+        lock (_liveLogLock)
+            InMemoryLogBudget.AppendLine(_liveLog, $"[{DateTime.Now:HH:mm:ss}] {redacted}");
+
+        // The page only learns that there is something new and re-reads the buffer.
         Action<string>? sink;
         lock (_uiLock) { sink = _log; }
-        sink?.Invoke(line);
+        sink?.Invoke(redacted);
     }
 
     private void BeginConnectCts(CancellationToken lifetime)
@@ -900,7 +1067,8 @@ public sealed class HomeController : IDisposable
     {
         try
         {
-            await Task.Delay(HomeSessionUiPolicy.ConnectEventWatchdog, ct).ConfigureAwait(false);
+            var timeout = _recovery.HandshakeMs is int ms ? TimeSpan.FromMilliseconds(ms) : HomeSessionUiPolicy.ConnectEventWatchdog;
+            await Task.Delay(timeout, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -913,11 +1081,23 @@ public sealed class HomeController : IDisposable
             return;
 
         Log(Loc.T("Home_Log_ErrorFmt", Loc.T("Home_Error_Timeout")));
+        var cycle = Volatile.Read(ref _connectGeneration);
+        var retry = _desiredConnected && _recovery.HandshakeMs != null;
+        if (ct.IsCancellationRequested || generation != Volatile.Read(ref _connectWatchdogGeneration)) return;
+        _recovery.Lost("VpnHandshakeTimeout");
         _desiredConnected = false;
         CancelConnectWatchdog();
         try
         {
-            await EnsureDisconnectedAsync(userInitiated: false).ConfigureAwait(false);
+            var stopped = await EnsureDisconnectedAsync(userInitiated: false, expectedGeneration: cycle).ConfigureAwait(false);
+            if (cycle != Volatile.Read(ref _connectGeneration)) return;
+            if (stopped && retry && _recovery.HandshakeMs != null)
+            {
+                _desiredConnected = true;
+                TryScheduleReconnect();
+                return;
+            }
+            _recovery.End("ConnectionFailed", "VpnHandshakeTimeout");
         }
         catch (Exception ex)
         {
@@ -930,6 +1110,8 @@ public sealed class HomeController : IDisposable
 
     public void Dispose()
     {
+        Interlocked.Increment(ref _connectGeneration);
+        _recovery.End("ApplicationStopped", "ApplicationShutdown");
         _desiredConnected = false;
         CancelConnectWatchdog();
         try { _connectCts?.Cancel(); } catch (Exception ex) { CrashReporter.ReportNonFatal(ex, "HomeController.DisposeConnectCancel"); }
@@ -939,6 +1121,7 @@ public sealed class HomeController : IDisposable
         _lifetimeCts = null;
 
         DetachUi();
+        Journal.Dispose();
         _engine.Dispose();
         _opLock.Dispose();
     }

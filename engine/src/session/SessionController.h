@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "SessionState.h"
+#include "TrafficMeter.h"
 
 #include <cstdint>
 #include <functional>
@@ -83,6 +84,7 @@ namespace datagate::session
         ErrorCallback        OnError;
         ConnectedCallback    OnConnected;
         DisconnectedCallback OnDisconnected;
+        TrafficMeter::Sink   OnTraffic;
 
         bool Start(const StartOptions& opt, std::string& outError);
         void Stop();

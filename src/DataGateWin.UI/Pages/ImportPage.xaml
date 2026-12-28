@@ -8,13 +8,15 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Spacing="4">
-            <TextBlock x:Name="TitleText" Style="{StaticResource PageTitleStyle}" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <FontIcon Glyph="&#xF15A;" FontFamily="{StaticResource IconFont}" FontSize="20" VerticalAlignment="Center" />
+                <TextBlock x:Name="TitleText" Style="{StaticResource PageTitleStyle}" />
+            </StackPanel>
             <TextBlock
                 x:Name="SubtitleText"
                 Style="{StaticResource MutedTextStyle}"
@@ -26,34 +28,16 @@
             Padding="{StaticResource CardPadding}"
             CornerRadius="{StaticResource CardCornerRadius}">
             <StackPanel Spacing="10">
-                <Grid ColumnSpacing="16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="ProtocolLabel" Style="{StaticResource SectionTitleStyle}" />
-                    <ComboBox
-                        x:Name="ProtocolCombo"
-                        Grid.Column="1"
-                        MinWidth="200"
-                        SelectionChanged="ProtocolCombo_OnSelectionChanged" />
-                </Grid>
-                <TextBlock
-                    x:Name="XrayHintText"
-                    Style="{StaticResource MutedTextStyle}"
-                    Visibility="Collapsed" />
-            </StackPanel>
-        </Border>
-
-        <Border
-            Grid.Row="2"
-            Padding="{StaticResource CardPadding}"
-            CornerRadius="{StaticResource CardCornerRadius}">
-            <StackPanel Spacing="10">
                 <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xF151;" FontFamily="{StaticResource IconFont}" FontSize="18" VerticalAlignment="Center" />
                     <TextBlock x:Name="ImportSectionLabel" Style="{StaticResource SectionTitleStyle}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ComboBox
+                        x:Name="ProtocolCombo"
+                        MinWidth="140"
+                        VerticalAlignment="Stretch"
+                        SelectionChanged="ProtocolCombo_OnSelectionChanged" />
                     <Button
                         x:Name="BrowseButton"
                         MinWidth="140"
@@ -74,6 +58,10 @@
                     </Button>
                 </StackPanel>
                 <TextBlock
+                    x:Name="XrayHintText"
+                    Style="{StaticResource MutedTextStyle}"
+                    Visibility="Collapsed" />
+                <TextBlock
                     x:Name="ImportHintText"
                     Opacity="0.75"
                     TextWrapping="Wrap" />
@@ -81,7 +69,7 @@
         </Border>
 
         <Border
-            Grid.Row="3"
+            Grid.Row="2"
             Padding="0"
             BorderThickness="1"
             CornerRadius="8">
@@ -91,6 +79,7 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <StackPanel Margin="20,16,20,8" Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xF32C;" FontFamily="{StaticResource IconFont}" FontSize="18" VerticalAlignment="Center" />
                     <TextBlock x:Name="ProfilesLabel" Style="{StaticResource SectionTitleStyle}" />
                 </StackPanel>
                 <ListView
@@ -111,7 +100,7 @@
 
         <TextBlock
             x:Name="StatusText"
-            Grid.Row="4"
+            Grid.Row="3"
             Opacity="0.75"
             TextWrapping="Wrap" />
     </Grid>

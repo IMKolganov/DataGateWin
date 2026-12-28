@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Security.Principal;
+using DataGateWin.Services.Announcements;
 using DataGateWin.Services.Ui;
 using DataGateWin.Configuration;
 using DataGateWin.CrashReporting;
@@ -24,6 +25,7 @@ public partial class App : Application
     public static AuthApiClient AuthApi { get; private set; } = null!;
     public static AuthSession Session { get; private set; } = null!;
     public static HttpClient AuthedApiHttp { get; private set; } = null!;
+    public static AnnouncementsCenter Announcements { get; private set; } = null!;
     public static GoogleAuthService GoogleAuth { get; private set; } = null!;
     public static AppSettings Settings { get; private set; } = new();
     public static DispatcherQueue? UiDispatcher { get; private set; }
@@ -92,6 +94,8 @@ public partial class App : Application
         UnhandledException += (_, e) =>
         {
             CrashReporter.HandleDispatcherUnhandled(e.Exception);
+            DataGateWin.Services.Logging.FileLogStore.Default.Write("[app] UNHANDLED: " + e.Exception);
+            DataGateWin.Services.Logging.FileLogStore.Default.Flush();
             try
             {
                 var boot = Path.Combine(
@@ -132,8 +136,14 @@ public partial class App : Application
             WinUiLanguageService.WireLocResolver();
             // Settings already loaded in App() for early RequestedTheme.
             Settings = AppSettingsStore.LoadSafe();
+            DataGateWin.Services.Logging.FileLogStore.Default.Configure(
+                Settings.FileLoggingEnabled, Settings.LogRetentionDays);
+            DataGateWin.Services.Logging.FileLogStore.Default.Write(
+                $"[app] ===== DataGateWin started pid={Environment.ProcessId} =====");
             WinUiLanguageService.ApplyFromSettings();
             NormalizeThemeSetting();
+            NewYearResources.Apply();
+            NewYearTheme.Changed += OnNewYearThemeChanged;
 
             File.AppendAllText(boot, "RunStartupAsync begin\n");
             _ = RunStartupAsync();
@@ -219,7 +229,30 @@ public partial class App : Application
             return;
         _exitRequested = true;
 
-        TryGracefulEngineShutdownSync();
+        // Never block the UI thread on engine shutdown (stop session can take up to 20 s):
+        // hide the window right away and finish the teardown in the background.
+        try { CurrentMainWindow?.AppWindow?.Hide(); } catch { /* ignore */ }
+        try { _startupWindow?.AppWindow?.Hide(); } catch { /* ignore */ }
+        _ = ShutdownAndExitAsync();
+    }
+
+    private async Task ShutdownAndExitAsync()
+    {
+        try
+        {
+            var work = Task.Run(TryGracefulEngineShutdownSync);
+            await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(35))).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            CrashReporter.ReportNonFatal(ex, "App.Exit.Shutdown");
+        }
+
+        FinishExit();
+    }
+
+    private void FinishExit()
+    {
         try { AppSettingsStore.SaveSafe(Settings); } catch (Exception ex) { CrashReporter.ReportNonFatal(ex, "App.Exit.SaveSettings"); }
         try { _tray?.Unregister(); } catch (Exception ex) { CrashReporter.ReportNonFatal(ex, "App.Exit.TrayUnregister"); }
 
@@ -323,6 +356,7 @@ public partial class App : Application
                 throw new InvalidOperationException("Api:BaseUrl is missing.");
 
             ConfigureCrashReporting(apiSettings.BaseUrl);
+            DataGateWin.Services.ClientDiagnostics.Start(apiSettings.BaseUrl);
             ClientOutdatedUi.Install();
             _ = CrashReporter.FlushPendingAsync(CancellationToken.None);
 
@@ -354,6 +388,15 @@ public partial class App : Application
                 BaseAddress = baseUri,
                 Timeout = TimeSpan.FromMinutes(2)
             };
+
+            Announcements = new AnnouncementsCenter(
+                new AnnouncementsApiClient(AuthedApiHttp),
+                Settings.AnnouncementsLastSeenId,
+                id =>
+                {
+                    Settings.AnnouncementsLastSeenId = id;
+                    AppSettingsStore.SaveSafe(Settings);
+                });
 
             GoogleAuth = new GoogleAuthService(new HttpClient(new ClientIdentityHandler(new HttpClientHandler()))
             {
@@ -435,6 +478,24 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Re-apply colors and icons after the holiday look was switched.</summary>
+    private void OnNewYearThemeChanged()
+    {
+        NewYearResources.Apply();
+        // Controls read the accent when the theme is applied, so flip it off and on to repaint what is open.
+        if (CurrentMainWindow?.Content is FrameworkElement shell)
+        {
+            var current = ResolveElementTheme();
+            shell.RequestedTheme = current == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+            shell.RequestedTheme = current;
+        }
+
+        ApplyElementTheme();
+        if (CurrentMainWindow is { } window)
+            AppIcon.ApplyToWindow(window);
+        _tray?.RefreshIcon();
+    }
+
     public void ShowLogin(AuthStateStore authState)
     {
         _suppressExitOnWindowClose = true;
@@ -443,6 +504,10 @@ public partial class App : Application
             var previous = CurrentMainWindow;
             try { _tray?.Unregister(); } catch (Exception ex) { CrashReporter.ReportNonFatal(ex, "App.ShowLogin.TrayUnregister"); }
             _tray = null;
+
+            // Signed out, also by a session that expired before this start:
+            // one account's announcement marks must never reach another.
+            Announcements.Reset();
 
             var login = new LoginWindow(authState);
             CurrentMainWindow = login;

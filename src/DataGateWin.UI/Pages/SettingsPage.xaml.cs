@@ -4,6 +4,7 @@ using DataGateWin.Configuration;
 using DataGateWin.CrashReporting;
 using DataGateWin.Localization;
 using DataGateWin.Services.Auth;
+using DataGateWin.Services.Logging;
 using DataGateWin.Services.Ui;
 using DataGateWin.Services.Update;
 using DataGateWin.Views;
@@ -31,6 +32,10 @@ public sealed class SettingsPage : Page
     private TextBlock _appearanceHeader = null!;
     private TextBlock _appearanceHint = null!;
     private ToggleSwitch _themeToggle = null!;
+    private ToggleSwitch _newYearToggle = null!;
+    private TextBlock _newYearHint = null!;
+    private Canvas? _logoutHat;
+    private bool _suppressNewYearToggle;
     private TextBlock _ipListsHeader = null!;
     private TextBlock _ipListsHint = null!;
     private ToggleSwitch _ipListsMainToggle = null!;
@@ -44,6 +49,18 @@ public sealed class SettingsPage : Page
     private TextBlock _accountHeader = null!;
     private TextBlock _accountHint = null!;
     private TextBlock _logoutButtonText = null!;
+    private TextBlock _logsHeader = null!;
+    private TextBlock _logsHint = null!;
+    private ToggleSwitch _logsToggle = null!;
+    private TextBlock _logsRetentionLabel = null!;
+    private ComboBox _logsRetentionCombo = null!;
+    private TextBlock _logsLocationText = null!;
+    private TextBlock _logsStatsText = null!;
+    private TextBlock _logsOpenFolderText = null!;
+    private TextBlock _logsOpenLatestText = null!;
+    private bool _suppressLogsUi;
+
+    private static readonly int[] LogRetentionChoices = [1, 3, 7, 14];
 
     public SettingsPage(AuthStateStore authState)
     {
@@ -98,6 +115,12 @@ public sealed class SettingsPage : Page
         _appearanceHeader.Text = Loc.T("Settings_Appearance");
         _appearanceHint.Text = Loc.T("Settings_AppearanceHint");
         _themeToggle.Header = Loc.T("Settings_DarkMode");
+        _newYearToggle.Header = Loc.T("Settings_NewYearTheme");
+        _newYearHint.Text = Loc.T("Settings_NewYearThemeHint");
+        _suppressNewYearToggle = true;
+        _newYearToggle.IsOn = App.Settings.NewYearThemeEnabled;
+        _suppressNewYearToggle = false;
+        ApplyLogoutHat();
         _ipListsHeader.Text = Loc.T("Settings_IpLists");
         _ipListsHint.Text = Loc.T("Settings_IpLists_Subtitle");
         _ipListsMainToggle.Header = Loc.T("Settings_IpLists_Enable");
@@ -107,6 +130,133 @@ public sealed class SettingsPage : Page
         _accountHeader.Text = Loc.T("Settings_Account");
         _accountHint.Text = Loc.T("Settings_AccountHint");
         _logoutButtonText.Text = Loc.T("Settings_Logout");
+        _logsHeader.Text = Loc.T("Settings_Logs");
+        _logsHint.Text = Loc.T("Settings_LogsHint");
+        _logsToggle.Header = Loc.T("Settings_LogsEnable");
+        _logsRetentionLabel.Text = Loc.T("Settings_LogsRetention");
+        _logsOpenFolderText.Text = Loc.T("Settings_LogsOpenFolder");
+        _logsOpenLatestText.Text = Loc.T("Settings_LogsOpenLatest");
+        RefreshLogsUi();
+    }
+
+    private void RefreshLogsUi()
+    {
+        _suppressLogsUi = true;
+        try
+        {
+            var s = App.Settings;
+            _logsToggle.IsOn = s.FileLoggingEnabled;
+            _logsRetentionCombo.IsEnabled = s.FileLoggingEnabled;
+
+            // Fill once, then only relabel (same FailFast-safe rule as the language combo).
+            if (_logsRetentionCombo.Items.Count == 0)
+            {
+                foreach (var d in LogRetentionChoices)
+                    _logsRetentionCombo.Items.Add(new ComboBoxItem { Tag = d, Content = Loc.T("Settings_LogsRetentionDaysFmt", d) });
+            }
+            else
+            {
+                foreach (ComboBoxItem item in _logsRetentionCombo.Items)
+                    if (item.Tag is int d)
+                        item.Content = Loc.T("Settings_LogsRetentionDaysFmt", d);
+            }
+
+            var days = FileLogStore.ClampRetention(s.LogRetentionDays);
+            var idx = Array.IndexOf(LogRetentionChoices, days);
+            if (idx < 0)
+            {
+                _logsRetentionCombo.Items.Add(new ComboBoxItem { Tag = days, Content = Loc.T("Settings_LogsRetentionDaysFmt", days) });
+                idx = _logsRetentionCombo.Items.Count - 1;
+            }
+            _logsRetentionCombo.SelectedIndex = idx;
+
+            var info = FileLogStore.Default.GetInfo();
+            _logsLocationText.Text = Loc.T("Settings_LogsLocationFmt", info.Directory);
+            if (!s.FileLoggingEnabled && info.FileCount == 0)
+                _logsStatsText.Text = Loc.T("Settings_LogsDisabled");
+            else if (info.FileCount == 0)
+                _logsStatsText.Text = Loc.T("Settings_LogsEmpty");
+            else
+                _logsStatsText.Text = Loc.T(
+                    "Settings_LogsStatsFmt",
+                    info.FileCount,
+                    FormatBytes(info.TotalBytes),
+                    info.OldestDay?.ToString("d") ?? "-",
+                    info.NewestDay?.ToString("d") ?? "-");
+        }
+        catch (Exception ex)
+        {
+            CrashReporter.ReportNonFatal(ex, "SettingsPage.RefreshLogsUi");
+        }
+        finally
+        {
+            _suppressLogsUi = false;
+        }
+    }
+
+    private static string FormatBytes(long bytes)
+        => bytes switch
+        {
+            < 1024 => $"{bytes} B",
+            < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
+            _ => $"{bytes / (1024.0 * 1024.0):0.#} MB",
+        };
+
+    private void LogsToggle_OnToggled(object sender, RoutedEventArgs e)
+    {
+        if (_suppressLogsUi)
+            return;
+        try
+        {
+            App.Settings.FileLoggingEnabled = _logsToggle.IsOn;
+            AppSettingsStore.SaveSafe(App.Settings);
+            FileLogStore.Default.Configure(App.Settings.FileLoggingEnabled, App.Settings.LogRetentionDays);
+            _logsRetentionCombo.IsEnabled = _logsToggle.IsOn;
+            RefreshLogsUi();
+        }
+        catch (Exception ex)
+        {
+            CrashReporter.ReportNonFatal(ex, "SettingsPage.LogsToggle");
+        }
+    }
+
+    private void LogsRetentionCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressLogsUi || _logsRetentionCombo.SelectedItem is not ComboBoxItem { Tag: int days })
+            return;
+        try
+        {
+            App.Settings.LogRetentionDays = FileLogStore.ClampRetention(days);
+            AppSettingsStore.SaveSafe(App.Settings);
+            FileLogStore.Default.Configure(App.Settings.FileLoggingEnabled, App.Settings.LogRetentionDays);
+            RefreshLogsUi();
+        }
+        catch (Exception ex)
+        {
+            CrashReporter.ReportNonFatal(ex, "SettingsPage.LogsRetention");
+        }
+    }
+
+    private void LogsOpenFolder_OnClick(object sender, RoutedEventArgs e)
+        => OpenLogPath(null);
+
+    private void LogsOpenLatest_OnClick(object sender, RoutedEventArgs e)
+        => OpenLogPath(FileLogStore.Default.GetInfo().LatestFilePath);
+
+    private void OpenLogPath(string? file)
+    {
+        try
+        {
+            var dir = FileLogStore.Default.Directory;
+            System.IO.Directory.CreateDirectory(dir);
+            var target = file is not null && System.IO.File.Exists(file) ? file : dir;
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            CrashReporter.ReportNonFatal(ex, "SettingsPage.OpenLogs");
+            _logsStatsText.Text = Loc.T("Settings_LogsOpenFailed");
+        }
     }
 
     private void SettingsPage_OnLoaded(object sender, RoutedEventArgs e)
@@ -300,6 +450,55 @@ public sealed class SettingsPage : Page
         });
     }
 
+    private void ApplyLogoutHat()
+    {
+        if (_logoutHat is not null)
+            _logoutHat.Visibility = NewYearTheme.IsActive ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void NewYearToggle_OnToggled(object sender, RoutedEventArgs e)
+    {
+        if (_suppressNewYearToggle)
+            return;
+
+        try
+        {
+            var enabled = _newYearToggle.IsOn;
+            NewYearTheme.SetEnabled(enabled);
+            ApplyLogoutHat();
+            // Out of season nothing disappears, so there is nothing to grumble about.
+            if (!enabled && NewYearSeason.IsSeason(DateTime.Now.Month))
+                await ShowNewYearGrumpAsync();
+        }
+        catch (Exception ex)
+        {
+            CrashReporter.ReportNonFatal(ex, "SettingsPage.NewYearToggle");
+        }
+    }
+
+    private async Task ShowNewYearGrumpAsync()
+    {
+        var content = new StackPanel { Spacing = 12 };
+        content.Children.Add(NewYearDecor.Grump());
+        content.Children.Add(new TextBlock
+        {
+            Text = Loc.T("NewYear_OffText"),
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
+            Title = Loc.T("NewYear_OffTitle"),
+            Content = content,
+            PrimaryButtonText = Loc.T("NewYear_OffRestore"),
+            CloseButtonText = Loc.T("NewYear_OffKeep"),
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            _newYearToggle.IsOn = true;
+    }
+
     private void ThemeToggle_OnToggled(object sender, RoutedEventArgs e)
     {
         if (_suppressThemeToggle)
@@ -320,48 +519,8 @@ public sealed class SettingsPage : Page
 
     private async void LogoutButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (XamlRoot is null)
-            return;
-
-        try
-        {
-            var confirm = new ContentDialog
-            {
-                Title = Loc.T("Msg_LogoutTitle"),
-                Content = Loc.T("Msg_LogoutConfirm"),
-                PrimaryButtonText = Loc.T("Action_Yes"),
-                CloseButtonText = Loc.T("Action_No"),
-                DefaultButton = ContentDialogButton.Close,
-                XamlRoot = XamlRoot,
-            };
-            if (await confirm.ShowAsync() != ContentDialogResult.Primary)
-                return;
-
-            await App.Session.LogoutAsync(CancellationToken.None);
-            _authState.Clear();
-            if (Application.Current is App app)
-                app.ShowLogin(_authState);
-        }
-        catch (Exception ex)
-        {
-            CrashReporter.ReportNonFatal(ex, "SettingsPage.Logout");
-            try
-            {
-                if (XamlRoot is null)
-                    return;
-                await new ContentDialog
-                {
-                    Title = Loc.T("Msg_ErrorTitle"),
-                    Content = Loc.T("Msg_LogoutFailedFmt", VpnUserFacingError.FromException(ex)),
-                    CloseButtonText = Loc.T("Action_Ok"),
-                    XamlRoot = XamlRoot,
-                }.ShowAsync();
-            }
-            catch (Exception showEx)
-            {
-                CrashReporter.ReportNonFatal(showEx, "SettingsPage.LogoutDialog");
-            }
-        }
+        if (XamlRoot is not null)
+            await LogoutFlow.RunAsync(XamlRoot, _authState);
     }
 
     private async void AboutButton_OnClick(object sender, RoutedEventArgs e)
@@ -390,6 +549,10 @@ public sealed class SettingsPage : Page
         _appearanceHint = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
         _themeToggle = new ToggleSwitch();
         _themeToggle.Toggled += ThemeToggle_OnToggled;
+
+        _newYearToggle = new ToggleSwitch();
+        _newYearToggle.Toggled += NewYearToggle_OnToggled;
+        _newYearHint = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
 
         _ipListsHeader = new TextBlock { FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         _ipListsHint = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
@@ -436,34 +599,68 @@ public sealed class SettingsPage : Page
         logoutBtn.Content = Row(IconButtonContent.SignOut, _logoutButtonText, 14);
         logoutBtn.Click += LogoutButton_OnClick;
 
+        _logsHeader = new TextBlock { FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        _logsHint = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
+        _logsToggle = new ToggleSwitch();
+        _logsToggle.Toggled += LogsToggle_OnToggled;
+        _logsRetentionLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+        _logsRetentionCombo = new ComboBox { MinWidth = 140 };
+        _logsRetentionCombo.SelectionChanged += LogsRetentionCombo_OnSelectionChanged;
+        var retentionRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        retentionRow.Children.Add(_logsRetentionLabel);
+        retentionRow.Children.Add(_logsRetentionCombo);
+        _logsLocationText = new TextBlock { FontSize = 12, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        _logsStatsText = new TextBlock { FontSize = 12, Opacity = 0.8, TextWrapping = TextWrapping.Wrap };
+        _logsOpenFolderText = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+        _logsOpenLatestText = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+        var logsFolderBtn = new Button { Content = Row(IconButtonContent.Info, _logsOpenFolderText, 14) };
+        logsFolderBtn.Click += LogsOpenFolder_OnClick;
+        var logsLatestBtn = new Button { Content = Row(IconButtonContent.Info, _logsOpenLatestText, 14) };
+        logsLatestBtn.Click += LogsOpenLatest_OnClick;
+        var logsButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        logsButtons.Children.Add(logsFolderBtn);
+        logsButtons.Children.Add(logsLatestBtn);
+
         var root = new StackPanel { Margin = new Thickness(32, 24, 32, 32), Spacing = 20, HorizontalAlignment = HorizontalAlignment.Stretch };
-        root.Children.Add(_titleText);
+        root.Children.Add(Row("\uF6AA", _titleText, 20));
         root.Children.Add(Card(
-            _languageHeader,
+            Row("\uF834", _languageHeader, 18),
             _languageHint,
             _languageCombo));
         root.Children.Add(Card(
-            _appearanceHeader,
+            Row("\uF2F6", _appearanceHeader, 18),
             _appearanceHint,
-            _themeToggle));
+            _themeToggle,
+            _newYearToggle,
+            _newYearHint));
         root.Children.Add(Card(
-            _ipListsHeader,
+            Row("\uF45B", _ipListsHeader, 18),
             _ipListsHint,
             _ipListsMainToggle,
             ipListsBtn));
         root.Children.Add(Card(
-            _versionHeader,
+            Row("\uF4EE", _logsHeader, 18),
+            _logsHint,
+            _logsToggle,
+            retentionRow,
+            _logsStatsText,
+            _logsLocationText,
+            logsButtons));
+        root.Children.Add(Card(
+            Row("\uF4A4", _versionHeader, 18),
             _currentVersionText,
             _latestVersionText,
             _checkUpdatesButton,
             aboutBtn));
         root.Children.Add(Card(
-            _accountHeader,
+            Row("\uF5BE", _accountHeader, 18),
             _accountHint,
             logoutBtn));
 
         var layout = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch };
         layout.Children.Add(root);
+        _logoutHat = NewYearDecor.AttachHat(logoutBtn);
+        ApplyLogoutHat();
         return new ScrollViewer
         {
             Content = layout,

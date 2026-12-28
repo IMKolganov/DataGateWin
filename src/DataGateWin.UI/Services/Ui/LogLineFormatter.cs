@@ -15,6 +15,11 @@ internal static class LogLineFormatter
         @"\b(fatal|failed|failure|exception|auth_failed|access_denied)\b|\berror\b(?!""?\s*[:=]\s*(?:null|false|0)\b)|\berr\s*=\s*[1-9]\d*\b|ошибк|не удалось",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
+    // The live log writes "[HH:mm:ss]"; the log files write "yyyy-MM-dd HH:mm:ss.fff".
+    private static readonly Regex LogTimePattern = new(
+        @"^(\[\d{2}:\d{2}:\d{2}\]|\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
     private static readonly Regex LogTagPattern = new(
         @"\G\s*\[[a-z][a-z0-9_-]*\]",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
@@ -49,10 +54,11 @@ internal static class LogLineFormatter
                 || line.EndsWith(Loc.T("Home_Log_UiAttached"), StringComparison.Ordinal));
             var baseColor = isWarning ? warning : isError ? error : isSuccess ? success : normal;
             var spans = new List<(int Start, int End, Color Color, bool Bold)>();
-            if (line.Length >= 10 && line[0] == '[' && line[9] == ']')
+            var prefix = LogTimePattern.Match(line);
+            if (prefix.Success)
             {
-                spans.Add((0, 10, isSuccess ? success : timestamp, false));
-                var tag = LogTagPattern.Match(line, 10);
+                spans.Add((0, prefix.Length, isSuccess ? success : timestamp, false));
+                var tag = LogTagPattern.Match(line, prefix.Length);
                 while (tag.Success)
                 {
                     var color = tag.Value.Trim().ToLowerInvariant() switch

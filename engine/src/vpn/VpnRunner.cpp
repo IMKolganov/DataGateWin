@@ -176,6 +176,12 @@ namespace datagate::vpn
         return _client ? _client->IsConnected() : false;
     }
 
+    bool VpnRunner::TunBytes(uint64_t& bytesIn, uint64_t& bytesOut) const
+    {
+        std::lock_guard<std::mutex> lock(_mtx);
+        return _client && _client->TunBytes(bytesIn, bytesOut);
+    }
+
     std::string VpnRunner::LastEventName() const
     {
         std::lock_guard<std::mutex> lock(_mtx);

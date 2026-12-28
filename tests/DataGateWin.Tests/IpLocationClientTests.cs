@@ -37,9 +37,9 @@ public sealed class IpLocationClientTests
             Assert.Equal("https", request.RequestUri!.Scheme);
             Assert.Null(request.Headers.Authorization);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            { Content = new StringContent("{\"success\":true,\"latitude\":35,\"longitude\":33}") });
+            { Content = new StringContent("{\"success\":true,\"latitude\":35,\"longitude\":33,\"country_code\":\"cy\"}") });
         }));
-        Assert.Equal(new IpLocation(35, 33), await new IpLocationClient(http).TryGetAsync());
+        Assert.Equal(new IpLocation(35, 33, "CY"), await new IpLocationClient(http).TryGetAsync());
     }
 
     [Fact]

@@ -23,7 +23,9 @@ public static class UiThemeBrushes
         => CardBackground(App.ResolveElementTheme());
 
     private static Brush CardBackground(ElementTheme theme)
-        => new SolidColorBrush(theme == ElementTheme.Dark
+        => new SolidColorBrush(NewYearTheme.IsActive
+            ? NewYearTheme.Card(theme)
+            : theme == ElementTheme.Dark
             ? ColorHelper.FromArgb(255, 45, 45, 45)
             : ColorHelper.FromArgb(255, 255, 255, 255));
 
@@ -83,7 +85,9 @@ public static class UiThemeBrushes
     }
 
     private static Brush CardStroke(ElementTheme theme)
-        => new SolidColorBrush(theme == ElementTheme.Dark
+        => new SolidColorBrush(NewYearTheme.IsActive
+            ? NewYearTheme.Stroke(theme)
+            : theme == ElementTheme.Dark
             ? ColorHelper.FromArgb(255, 65, 65, 65)
             : ColorHelper.FromArgb(255, 225, 225, 225));
 
@@ -98,6 +102,17 @@ public static class UiThemeBrushes
         ManageChrome(target, background: false, stroke: false);
         Managed.GetValue(target, _ => new ManagedChrome()).Neutral = true;
         RefreshChrome(target, Managed.GetValue(target, _ => new ManagedChrome()));
+    }
+
+    /// <summary>Undo <see cref="ApplyNeutralBackground"/>: the element goes back to showing what is behind it.</summary>
+    public static void ClearNeutralBackground(FrameworkElement target)
+    {
+        if (!Managed.TryGetValue(target, out var state) || !state.Neutral)
+            return;
+
+        state.Neutral = false;
+        if (target is Panel panel) panel.Background = null;
+        else if (target is Control control) control.Background = null;
     }
 
     private static void ManageChrome(FrameworkElement target, bool background, bool stroke)
@@ -121,7 +136,9 @@ public static class UiThemeBrushes
         var theme = requestedTheme ?? target.ActualTheme;
         if (state.Neutral)
         {
-            var brush = new SolidColorBrush(theme == ElementTheme.Dark
+            var brush = new SolidColorBrush(NewYearTheme.IsActive
+                ? NewYearTheme.Background(theme)
+                : theme == ElementTheme.Dark
                 ? ColorHelper.FromArgb(255, 32, 32, 32)
                 : ColorHelper.FromArgb(255, 245, 245, 245));
             if (target is Panel panel) panel.Background = brush;

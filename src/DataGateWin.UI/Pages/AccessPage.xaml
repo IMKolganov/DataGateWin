@@ -14,7 +14,10 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="TitleText" Style="{StaticResource PageTitleStyle}" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <FontIcon Glyph="&#xF45B;" FontFamily="{StaticResource IconFont}" FontSize="20" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TitleText" Style="{StaticResource PageTitleStyle}" />
+                </StackPanel>
                 <Button
                     x:Name="RefreshButton"
                     Grid.Column="1"
@@ -32,11 +35,13 @@
                 CornerRadius="8">
                 <StackPanel Spacing="8">
                     <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xF6BF;" FontFamily="{StaticResource IconFont}" FontSize="18" VerticalAlignment="Center" />
                         <TextBlock x:Name="PlanQuotasLabel" Style="{StaticResource SectionTitleStyle}" />
                     </StackPanel>
                     <TextBlock x:Name="PlanLineText" TextWrapping="Wrap" Opacity="0.75" />
 
                     <StackPanel x:Name="TrafficQuotaHeader" Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xF562;" FontFamily="{StaticResource IconFont}" FontSize="18" VerticalAlignment="Center" />
                         <TextBlock x:Name="TrafficQuotaLabel" Style="{StaticResource SectionTitleStyle}" />
                     </StackPanel>
                     <TextBlock x:Name="QuotaMetaText" TextWrapping="Wrap" Opacity="0.75" />

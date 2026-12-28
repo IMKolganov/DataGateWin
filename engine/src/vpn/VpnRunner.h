@@ -1,6 +1,7 @@
 ﻿// src/vpn/VpnRunner.h
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -36,6 +37,7 @@ namespace datagate::vpn
         void Stop();
 
         bool IsConnected() const;
+        bool TunBytes(uint64_t& bytesIn, uint64_t& bytesOut) const;
         std::string LastEventName() const;
         std::string LastEventInfo() const;
 

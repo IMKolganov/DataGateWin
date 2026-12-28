@@ -63,7 +63,7 @@ public sealed partial class StatisticsPage : Page
             FiltersTitle.Text = Loc.T("Stats_Filters");
             GroupingLabel.Text = Loc.T("Stats_Grouping");
             MetricLabel.Text = Loc.T("Stats_Metric");
-            CustomPeriodExpander.Header = Loc.T("Stats_CustomPeriod");
+            CustomPeriodHeaderText.Text = Loc.T("Stats_CustomPeriod");
             GroupingCombo.Items.Clear();
             foreach (var grouping in new[] { OverviewGrouping.Auto, OverviewGrouping.Hours, OverviewGrouping.Days, OverviewGrouping.Months, OverviewGrouping.Years })
                 GroupingCombo.Items.Add(new ComboBoxItem { Content = Loc.T("Stats_Group_" + grouping), Tag = grouping.ToString() });

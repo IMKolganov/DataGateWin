@@ -16,6 +16,48 @@ public sealed partial class LoginWindow : Window
     private readonly LoginViewModel _vm;
     private bool _suppressLanguageCombo;
 
+    private FrameworkElement? _baubles;
+    private Canvas? _signInHat;
+    private Canvas? _totpHat;
+
+    private void ApplyNewYearDecor()
+    {
+        NewYearSnow.Attach(LoginRoot, this);
+
+        // Hang from the top edge, left of the report button.
+        _baubles = new Viewbox { Width = 76, Child = NewYearDecor.Baubles(), IsHitTestVisible = false };
+        _baubles.HorizontalAlignment = HorizontalAlignment.Right;
+        _baubles.VerticalAlignment = VerticalAlignment.Top;
+        _baubles.Margin = new Thickness(0, -28, 0, -40);
+        Grid.SetColumn(_baubles, 1);
+        LoginHeader.Children.Add(_baubles);
+
+        _signInHat = NewYearDecor.AttachHat(SignInButton);
+        _totpHat = NewYearDecor.AttachHat(TotpVerifyButton);
+
+        NewYearTheme.Changed += RefreshNewYearDecor;
+        RefreshNewYearDecor();
+    }
+
+    private void RefreshNewYearDecor()
+    {
+        var active = NewYearTheme.IsActive;
+        var visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        if (_baubles is not null)
+            _baubles.Visibility = visibility;
+        if (_signInHat is not null)
+            _signInHat.Visibility = visibility;
+        if (_totpHat is not null)
+            _totpHat.Visibility = visibility;
+
+        if (active)
+            UiThemeBrushes.ApplyNeutralBackground(LoginRoot);
+        else
+            UiThemeBrushes.ClearNeutralBackground(LoginRoot);
+        NewYearTheme.PaintPrimaryButton(SignInButton);
+        NewYearTheme.PaintPrimaryButton(TotpVerifyButton);
+    }
+
     public LoginWindow(AuthStateStore authState)
     {
         InitializeComponent();
@@ -24,6 +66,7 @@ public sealed partial class LoginWindow : Window
         AppIcon.TryAssignBrandMark(LoginBrandMark, decodePixelWidth: 56);
         WinUiLanguageService.ApplyFlowDirection(Content as FrameworkElement);
         WindowChrome.ApplyDefault(this, width: 520, height: 620);
+        ApplyNewYearDecor();
         _authState = authState ?? throw new ArgumentNullException(nameof(authState));
 
         var googleSettings = App.AppConfiguration.GetSection("GoogleAuth").Get<GoogleAuthSettings>()
@@ -172,6 +215,7 @@ public sealed partial class LoginWindow : Window
     private void OnLoginClosed(object sender, WindowEventArgs args)
     {
         WinUiLanguageService.LanguageChanged -= OnUiLanguageChanged;
+        NewYearTheme.Changed -= RefreshNewYearDecor;
         try
         {
             if (_vm.CancelCommand.CanExecute(null))

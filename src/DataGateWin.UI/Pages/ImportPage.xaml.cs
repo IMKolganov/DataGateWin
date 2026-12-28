@@ -60,7 +60,9 @@ public sealed partial class ImportPage : Page
     {
         TitleText.Text = Loc.T("Import_Title");
         SubtitleText.Text = Loc.T("Import_Subtitle");
-        ProtocolLabel.Text = Loc.T("Import_Protocol");
+        // The combo has no visible caption; keep its name for tooltips and screen readers.
+        ToolTipService.SetToolTip(ProtocolCombo, Loc.T("Import_Protocol"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ProtocolCombo, Loc.T("Import_Protocol"));
         XrayHintText.Text = Loc.T("Import_Hint_Xray");
         ImportSectionLabel.Text = Loc.T("Import_AddSection");
         BrowseButtonText.Text = Loc.T("Import_Browse");
@@ -254,7 +256,7 @@ public sealed partial class ImportPage : Page
             return;
 
         if (creds is not null)
-            _vm.RememberAuthUsername(id, creds.Username);
+            _vm.RememberAuth(id, creds);
 
         _vm.RememberHomeSelection(id);
         if (App.CurrentMainWindow is MainWindow main)
